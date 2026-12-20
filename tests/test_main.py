@@ -1,0 +1,344 @@
+"""Unit tests for waypoint input, geocoding, isochrones, and exports."""
+
+from __future__ import annotations
+
+# built-in imports
+import json
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+# third-party imports
+from shapely.geometry import shape
+
+# local imports
+from src import main
+
+
+def square_geometry(offset: float = 0.0) -> dict[str, object]:
+    """Return a small polygon geometry for isolated unit tests."""
+    return {
+        "type": "Polygon",
+        "coordinates": [
+            [
+                [offset, 0],
+                [offset + 1, 0],
+                [offset + 1, 1],
+                [offset, 1],
+                [offset, 0],
+            ]
+        ],
+    }
+
+
+def make_input(
+    label: str = "Test",
+    physical_address: str | None = None,
+    latitude: float | None = 45.0,
+    longitude: float | None = -93.0,
+    distance_seconds: int | None = 120,
+    distance_miles: float | None = None,
+) -> main.WaypointInput:
+    """Create one validated-shape input record for a test."""
+    return main.WaypointInput(
+        label=label,
+        physical_address=physical_address,
+        latitude=latitude,
+        longitude=longitude,
+        distance_seconds=distance_seconds,
+        distance_miles=distance_miles,
+    )
+
+
+def make_waypoint(
+    label: str = "Test",
+    provider: main.Provider = "google",
+    distance_seconds: int | None = 120,
+    distance_miles: float | None = None,
+) -> main.Waypoint:
+    """Create one resolved waypoint for a test."""
+    return main.Waypoint(
+        label=label,
+        physical_address=None,
+        lat=45.0,
+        lon=-93.0,
+        distance_seconds=distance_seconds,
+        distance_miles=distance_miles,
+        provider=provider,
+    )
+
+
+class IsochroneTests(unittest.TestCase):
+    """Test input parsing, API interactions, feature generation, and exports."""
+
+    def test_load_waypoints_reads_coordinate_and_address_rows(self) -> None:
+        """CSV parsing supports both location forms and range types."""
+        content = (
+            "label,physical_address,latitude,longitude,"
+            "distance_seconds,distance_miles\n"
+            "GPS,,45,-93,120,\n"
+            '"Address","100 Main St, Example, CA",,,,5\n'
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "waypoints.csv"
+            path.write_text(content, encoding="utf-8")
+            waypoints = main.load_waypoints(path)
+
+        self.assertEqual(len(waypoints), 2)
+        self.assertEqual(waypoints[0].latitude, 45.0)
+        self.assertEqual(waypoints[0].distance_seconds, 120)
+        self.assertEqual(waypoints[1].physical_address, "100 Main St, Example, CA")
+        self.assertEqual(waypoints[1].distance_miles, 5.0)
+
+    def test_example_csv_is_valid(self) -> None:
+        """The checked-in example input follows the documented CSV schema."""
+        example_path = (
+            Path(__file__).resolve().parents[1]
+            / "data"
+            / "waypoints.example.csv"
+        )
+
+        waypoints = main.load_waypoints(example_path)
+
+        self.assertEqual(len(waypoints), 2)
+
+    def test_load_waypoints_rejects_missing_or_ambiguous_values(self) -> None:
+        """Rows must contain exactly one location and one range value."""
+        cases = [
+            ("Place,,,,,", "either physical_address"),
+            ("Place,Somewhere,45,-93,120,", "either physical_address"),
+            ("Place,,45,,120,", "Both latitude and longitude"),
+            ("Place,,45,-93,,", "exactly one"),
+            ("Place,,45,-93,120,5", "exactly one"),
+            ("Place,,91,-93,120,", "Latitude is out of range"),
+        ]
+        for row, expected_error in cases:
+            with self.subTest(row=row), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "waypoints.csv"
+                path.write_text(
+                    "label,physical_address,latitude,longitude,"
+                    "distance_seconds,distance_miles\n" + row + "\n",
+                    encoding="utf-8",
+                )
+                with self.assertRaisesRegex(ValueError, expected_error):
+                    main.load_waypoints(path)
+
+    def test_load_waypoints_reports_missing_input_template(self) -> None:
+        """A missing ignored input file points the user to the example."""
+        with self.assertRaisesRegex(FileNotFoundError, "waypoints.example.csv"):
+            main.load_waypoints(Path("missing-waypoints.csv"))
+
+    def test_google_geocoding_returns_latitude_and_longitude(self) -> None:
+        """Google geocoding results are decoded in latitude/longitude order."""
+        response = Mock()
+        response.json.return_value = {
+            "status": "OK",
+            "results": [
+                {"geometry": {"location": {"lat": 37.4, "lng": -122.1}}}
+            ],
+        }
+        with patch("src.main.requests.get", return_value=response) as get:
+            coordinates = main.fetch_google_geocode(
+                "100 Main St",
+                "google-key",
+                "Test",
+            )
+
+        self.assertEqual(coordinates, (37.4, -122.1))
+        self.assertEqual(get.call_args.kwargs["params"]["address"], "100 Main St")
+
+    def test_ors_geocoding_converts_coordinate_order(self) -> None:
+        """ORS GeoJSON coordinates are converted from lon/lat to lat/lon."""
+        response = Mock()
+        response.json.return_value = {
+            "features": [{"geometry": {"coordinates": [-122.1, 37.4]}}],
+        }
+        with patch("src.main.requests.get", return_value=response) as get:
+            coordinates = main.fetch_ors_geocode(
+                "100 Main St",
+                "ors-key",
+                "Test",
+            )
+
+        self.assertEqual(coordinates, (37.4, -122.1))
+        self.assertEqual(
+            get.call_args.kwargs["headers"]["Authorization"],
+            "ors-key",
+        )
+
+    def test_resolve_waypoint_skips_geocoding_when_coordinates_exist(self) -> None:
+        """Provided coordinates are validated and do not call geocoding."""
+        with patch("src.main.fetch_google_geocode") as geocode:
+            waypoint = main.resolve_waypoint(make_input(), "google", "key")
+
+        self.assertEqual((waypoint.lat, waypoint.lon), (45.0, -93.0))
+        geocode.assert_not_called()
+
+    def test_resolve_waypoint_geocodes_address_input(self) -> None:
+        """Address-only input is geocoded using the selected provider."""
+        waypoint_input = make_input(
+            physical_address="100 Main St",
+            latitude=None,
+            longitude=None,
+        )
+        with patch(
+            "src.main.fetch_ors_geocode",
+            return_value=(37.4, -122.1),
+        ) as geocode:
+            waypoint = main.resolve_waypoint(waypoint_input, "ors", "key")
+
+        self.assertEqual((waypoint.lat, waypoint.lon), (37.4, -122.1))
+        self.assertEqual(waypoint.provider, "ors")
+        geocode.assert_called_once_with("100 Main St", "key", "Test")
+
+    def test_google_request_uses_time_range(self) -> None:
+        """Google receives the waypoint's configured time limit."""
+        response = Mock()
+        response.json.return_value = {"geometry": square_geometry()}
+        with patch("src.main.requests.post", return_value=response) as post:
+            geometry = main.fetch_google_isochrone(
+                make_waypoint(distance_seconds=180),
+                "test-key",
+            )
+
+        self.assertEqual(geometry, square_geometry())
+        self.assertEqual(
+            post.call_args.kwargs["json"]["travelDuration"],
+            "180s",
+        )
+        self.assertEqual(
+            post.call_args.kwargs["json"]["origin"]["location"],
+            {"latitude": 45.0, "longitude": -93.0},
+        )
+
+    def test_ors_request_converts_miles_to_meters(self) -> None:
+        """ORS distance ranges are sent in meters with distance range type."""
+        response = Mock()
+        response.json.return_value = {
+            "features": [{"geometry": square_geometry()}],
+        }
+        with patch("src.main.requests.post", return_value=response) as post:
+            geometry = main.fetch_ors_isochrone(
+                make_waypoint(
+                    provider="ors",
+                    distance_seconds=None,
+                    distance_miles=5,
+                ),
+                "test-key",
+            )
+
+        payload = post.call_args.kwargs["json"]
+        self.assertEqual(geometry, square_geometry())
+        self.assertEqual(payload["range_type"], "distance")
+        self.assertAlmostEqual(payload["range"][0], 8046.72)
+        self.assertEqual(payload["locations"], [[-93.0, 45.0]])
+
+    def test_distance_input_selects_ors_automatically(self) -> None:
+        """Distance-based rows use ORS even when Google is the default."""
+        provider = main._provider_for_waypoint(
+            make_input(distance_seconds=None, distance_miles=2),
+            "google",
+        )
+
+        self.assertEqual(provider, "ors")
+
+    def test_build_features_supports_mixed_range_providers(self) -> None:
+        """A batch can include Google time ranges and ORS distance ranges."""
+        waypoints = [
+            make_waypoint(provider="google"),
+            make_waypoint(
+                label="Distance",
+                provider="ors",
+                distance_seconds=None,
+                distance_miles=3,
+            ),
+        ]
+        with patch(
+            "src.main.fetch_isochrone",
+            side_effect=[square_geometry(), square_geometry(2)],
+        ):
+            features = main.build_features(
+                waypoints,
+                {"google": "google-key", "ors": "ors-key"},
+                request_delay=0,
+            )
+
+        self.assertEqual(
+            [feature["properties"]["kind"] for feature in features],
+            ["halo", "halo", "union"],
+        )
+        self.assertEqual(features[1]["properties"]["distance_miles"], 3)
+        self.assertEqual(len(shape(features[-1]["geometry"]).geoms), 2)
+
+    def test_build_features_with_no_waypoints_returns_empty_list(self) -> None:
+        """An empty waypoint list does not call an external provider."""
+        with patch("src.main.fetch_isochrone") as fetch:
+            features = main.build_features([], {})
+
+        self.assertEqual(features, [])
+        fetch.assert_not_called()
+
+    def test_build_features_repairs_invalid_polygons(self) -> None:
+        """Invalid provider polygons are repaired before being exported."""
+        invalid_geometry = {
+            "type": "Polygon",
+            "coordinates": [
+                [[0, 0], [1, 1], [1, 0], [0, 1], [0, 0]],
+            ],
+        }
+        with patch("src.main.fetch_isochrone", return_value=invalid_geometry):
+            features = main.build_features(
+                [make_waypoint()],
+                {"google": "test-key"},
+                include_union=False,
+            )
+
+        self.assertTrue(shape(features[0]["geometry"]).is_valid)
+
+    def test_write_geojson_creates_feature_collection(self) -> None:
+        """GeoJSON export serializes the supplied features."""
+        features = [{"type": "Feature", "properties": {"name": "Test"}}]
+        with tempfile.TemporaryDirectory() as directory:
+            output_path = Path(directory) / "output.geojson"
+            main.write_geojson(features, output_path)
+            result = json.loads(output_path.read_text(encoding="utf-8"))
+
+        self.assertEqual(
+            result,
+            {"type": "FeatureCollection", "features": features},
+        )
+
+    def test_write_kml_escapes_names_and_writes_valid_xml(self) -> None:
+        """KML output is valid XML and escapes waypoint/feature names."""
+        waypoint = make_waypoint(label="A & B")
+        feature = {
+            "type": "Feature",
+            "properties": {"name": "Halo & coverage", "kind": "halo"},
+            "geometry": square_geometry(),
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            output_path = Path(directory) / "output.kml"
+            main.write_kml([waypoint], [feature], output_path)
+            root = ET.parse(output_path).getroot()
+
+        namespace = {"kml": "http://www.opengis.net/kml/2.2"}
+        names = [
+            element.text
+            for element in root.findall(".//kml:Placemark/kml:name", namespace)
+        ]
+        self.assertEqual(names, ["A & B", "Halo & coverage"])
+
+    def test_provider_and_key_configuration_are_validated(self) -> None:
+        """Configuration rejects unsupported providers and missing keys."""
+        self.assertEqual(main._get_provider({}), "google")
+        self.assertEqual(main._get_provider({"ISOCHRONE_PROVIDER": "ORS"}), "ors")
+        with self.assertRaisesRegex(ValueError, "ISOCHRONE_PROVIDER"):
+            main._get_provider({"ISOCHRONE_PROVIDER": "unknown"})
+        with self.assertRaisesRegex(ValueError, "GOOGLE_MAPS_API_KEY"):
+            main._get_api_key("google", {})
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

@@ -1,0 +1,89 @@
+# Waypoint Halos
+
+Waypoint Halos creates driving-time or driving-distance isochrone polygons
+around waypoints. It geocodes addresses when needed, requests polygons from
+Google or openrouteservice (ORS), then exports the individual halos and
+combined coverage as GeoJSON and KML.
+
+## Requirements
+
+- Python 3.13
+- A Google Maps Platform API key, ORS API key, or both, depending on the input
+- Dependencies listed in [`requirements.txt`](requirements.txt)
+
+Install dependencies:
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
+## Prepare waypoint input
+
+Copy [`data/waypoints.example.csv`](data/waypoints.example.csv) to
+`data/waypoints.csv`, then edit the copy. The working input file is listed in
+[`.gitignore`](.gitignore) because it may contain private addresses. The example
+file is safe to keep under version control.
+
+Each CSV row has these columns, in this order:
+
+| Column | Required value |
+| --- | --- |
+| `label` | A short name for the waypoint. |
+| `physical_address` | An address, when coordinates are not supplied. |
+| `latitude` | Latitude, when using GPS coordinates. |
+| `longitude` | Longitude, when using GPS coordinates. |
+| `distance_seconds` | Positive travel-time limit in seconds. |
+| `distance_miles` | Positive travel-distance limit in miles. |
+
+For each row, provide exactly one location: either `physical_address` or both
+`latitude` and `longitude`. Provide exactly one range: either
+`distance_seconds` or `distance_miles`. Leave unused cells empty. For example,
+a coordinate-based 120-second waypoint has values in `label`, `latitude`,
+`longitude`, and `distance_seconds`; an address-based 5-mile waypoint has
+values in `label`, `physical_address`, and `distance_miles`.
+
+The script geocodes address rows automatically. Coordinate rows are sent
+directly to the selected routing provider. Google supports time-based
+isochrones; rows using `distance_miles` automatically use ORS, which expects
+distances in meters (the script converts miles). Therefore, set an ORS API key
+when the input contains any distance-based rows.
+
+## Configure and run
+
+Google is the default provider for time-based rows. Set its key in the
+environment and run from the project root:
+
+```powershell
+$env:GOOGLE_MAPS_API_KEY = "your-google-api-key"
+python -m src.main
+```
+
+To use ORS for time-based rows as well:
+
+```powershell
+$env:ISOCHRONE_PROVIDER = "ors"
+$env:ORS_API_KEY = "your-ors-api-key"
+python -m src.main
+```
+
+The provider setting must be `google` or `ors`; it also selects which provider
+geocodes address rows. If distance-based rows are present, set
+`ORS_API_KEY` regardless of `ISOCHRONE_PROVIDER`. A mixed input file using
+Google for time ranges and ORS for distance ranges needs both API keys. Never
+commit API keys or `data/waypoints.csv`.
+
+Results are written to `output/`:
+
+- `isochrones.geojson` — a FeatureCollection containing each waypoint polygon
+  and a combined-coverage polygon.
+- `isochrones.kml` — waypoint pins and polygons for Google Earth and compatible
+  mapping tools.
+
+## Tests
+
+Unit tests mock geocoding and routing API calls, so they do not require API
+keys or network access:
+
+```powershell
+python -m unittest discover -s tests -v
+```

@@ -1,0 +1,9 @@
+# requirements file for custom waypoints with halos
+#
+# scan file for security vulnerabilities with each change:
+# pip install safety --upgrade
+# safety check -r requirements.txt
+#
+
+requests>=2.34.2
+shapely>=2.2.0

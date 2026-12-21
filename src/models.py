@@ -37,6 +37,7 @@ class Waypoint:
     distance_seconds: int | None
     distance_miles: float | None
     provider: Provider
+    waypoint_type: str = ""
 
 
 def waypoint_output_label(waypoint: Waypoint) -> str:

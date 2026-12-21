@@ -252,6 +252,25 @@ class IsochroneTests(unittest.TestCase):
         self.assertEqual((waypoint.lat, waypoint.lon), (45.0, -93.0))
         geocode.assert_not_called()
 
+    def test_waypoint_type_reaches_halo_from_csv(self) -> None:
+        """A trimmed type survives parsing, resolution, and feature creation."""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "waypoints.csv"
+            path.write_text(
+                "label,physical_address,latitude,longitude,"
+                "distance_seconds,distance_miles,waypoint_type\n"
+                "Place,,45,-93,120,, park \n",
+                encoding="utf-8",
+            )
+            waypoint_input = main.load_waypoints(path)[0]
+            waypoint = main.resolve_waypoint(waypoint_input, "google", "key")
+            with patch("src.main.fetch_isochrone", return_value=square_geometry()):
+                features = main.build_features([waypoint], {"google": "key"})
+
+        self.assertEqual(waypoint.waypoint_type, "park")
+        self.assertEqual(features[0]["properties"]["waypoint_type"], "park")
+        self.assertNotIn("waypoint_type", features[1]["properties"])
+
     def test_resolve_waypoint_geocodes_address_input(self) -> None:
         """Address-only input is geocoded using the selected provider."""
         waypoint_input = make_input(

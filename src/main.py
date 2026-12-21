@@ -85,7 +85,34 @@ def _post_json(
         json=payload,
         timeout=REQUEST_TIMEOUT_SECONDS,
     )
-    response.raise_for_status()
+    try:
+        response.raise_for_status()
+    except requests.exceptions.HTTPError as error:
+        try:
+            body = response.json()
+        except ValueError:
+            body = None
+        details = body.get("error") if isinstance(body, dict) else None
+        if isinstance(details, dict):
+            details = ": ".join(
+                str(details[field])
+                for field in ("status", "message")
+                if isinstance(details.get(field), str)
+            )
+        if not isinstance(details, str) or not details:
+            details = response.text
+        details = details or ""
+        message = str(error)
+        for header in ("X-Goog-Api-Key", "Authorization"):
+            secret = headers.get(header)
+            if secret:
+                message = message.replace(secret, "[redacted]")
+                details = details.replace(secret, "[redacted]")
+        if details:
+            message += f". Provider response: {details[:2000]}"
+        raise requests.exceptions.HTTPError(
+            message, response=response, request=error.request
+        ) from None
     data = response.json()
     if not isinstance(data, dict):
         raise ValueError("Isochrone API response must be a JSON object")
@@ -259,7 +286,10 @@ def _parse_waypoint_row(
     )
 
 
-def load_waypoints(input_path: Path = INPUT_FILE) -> list[WaypointInput]:
+def load_waypoints(
+    input_path: Path = INPUT_FILE,
+    debug: bool = False,
+) -> list[WaypointInput]:
     """Read and validate the user's waypoint CSV file."""
     if not input_path.is_file():
         raise FileNotFoundError(
@@ -288,10 +318,14 @@ def load_waypoints(input_path: Path = INPUT_FILE) -> list[WaypointInput]:
             missing = ", ".join(sorted(missing_columns))
             raise ValueError(f"Input file is missing required columns: {missing}")
 
-        waypoints = [
-            _parse_waypoint_row(row, row_number)
-            for row_number, row in enumerate(reader, start=2)
-        ]
+        waypoints = []
+        for row_number, row in enumerate(reader, start=2):
+            if debug:
+                print(f"Input row {row_number}: {row}")
+            waypoint = _parse_waypoint_row(row, row_number)
+            if debug:
+                print(f"Parsed row {row_number}: {waypoint}")
+            waypoints.append(waypoint)
 
     if not waypoints:
         raise ValueError(f"Input file contains no waypoint rows: {input_path}")
@@ -412,11 +446,9 @@ def fetch_google_isochrone(
         "X-Goog-Api-Key": api_key,
     }
     payload: dict[str, Any] = {
-        "origin": {
-            "location": {
-                "latitude": waypoint.lat,
-                "longitude": waypoint.lon,
-            },
+        "location": {
+            "latitude": waypoint.lat,
+            "longitude": waypoint.lon,
         },
         "travelMode": "DRIVE",
         "travelDuration": f"{waypoint.distance_seconds}s",
@@ -520,11 +552,14 @@ def build_features(
     include_union: bool = True,
     traffic_aware: bool = False,
     request_delay: float = REQUEST_DELAY_SECONDS,
+    debug: bool = False,
 ) -> list[dict[str, Any]]:
     """Fetch waypoint isochrones and optionally append combined coverage."""
     features: list[dict[str, Any]] = []
     geometries = []
     for index, waypoint in enumerate(waypoints):
+        if debug:
+            print(f"Requesting isochrone for {waypoint.label}: {waypoint.provider}")
         geometry = fetch_isochrone(
             waypoint,
             api_keys[waypoint.provider],
@@ -689,6 +724,7 @@ def _load_config(
         "ORS_API_KEY",
         "INPUT_FILE",
         "OUTPUT_DIR",
+        "DEBUG",
     }
     for name, value in parser.items("waypoint_halos.configuration"):
         if name not in allowed:
@@ -717,6 +753,14 @@ def _get_provider(environment: dict[str, str]) -> Provider:
     return provider
 
 
+def _get_debug(settings: dict[str, str]) -> bool:
+    """Read the optional debug flag using INI boolean values."""
+    value = settings.get("DEBUG", "false").strip().lower()
+    if value not in configparser.ConfigParser.BOOLEAN_STATES:
+        raise ValueError("DEBUG must be a boolean (true/false, yes/no, on/off, 1/0)")
+    return configparser.ConfigParser.BOOLEAN_STATES[value]
+
+
 def _get_api_key(provider: Provider, environment: dict[str, str]) -> str:
     """Read the selected provider's API key or raise an actionable error."""
     variable = "GOOGLE_MAPS_API_KEY" if provider == "google" else "ORS_API_KEY"
@@ -731,7 +775,8 @@ def main() -> None:
     settings = _load_config(os.environ)
     input_path = _get_path(settings, "INPUT_FILE", INPUT_FILE)
     output_dir = _get_path(settings, "OUTPUT_DIR", Path("output"))
-    waypoint_inputs = load_waypoints(input_path)
+    debug = _get_debug(settings)
+    waypoint_inputs = load_waypoints(input_path, debug=debug)
     default_provider = _get_provider(settings)
     providers = {
         _provider_for_waypoint(waypoint, default_provider)
@@ -741,15 +786,20 @@ def main() -> None:
         provider: _get_api_key(provider, settings)
         for provider in providers
     }
-    waypoints = [
-        resolve_waypoint(
+    waypoints = []
+    for waypoint in waypoint_inputs:
+        provider = _provider_for_waypoint(waypoint, default_provider)
+        if debug:
+            print(f"Resolving waypoint {waypoint.label} with {provider}")
+        resolved = resolve_waypoint(
             waypoint,
-            _provider_for_waypoint(waypoint, default_provider),
-            api_keys[_provider_for_waypoint(waypoint, default_provider)],
+            provider,
+            api_keys[provider],
         )
-        for waypoint in waypoint_inputs
-    ]
-    features = build_features(waypoints, api_keys)
+        if debug:
+            print(f"Resolved waypoint: {resolved}")
+        waypoints.append(resolved)
+    features = build_features(waypoints, api_keys, debug=debug)
 
     output_dir.mkdir(parents=True, exist_ok=True)
     write_geojson(features, output_dir / "isochrones.geojson")

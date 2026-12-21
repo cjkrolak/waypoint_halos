@@ -108,6 +108,13 @@ geocodes address rows. If distance-based rows are present, set
 `ORS_API_KEY` regardless of `ISOCHRONE_PROVIDER`. A mixed input file using
 Google for time ranges and ORS for distance ranges needs both API keys.
 
+If Google geocoding returns `REQUEST_DENIED`, check the error details printed
+with the status. Confirm that the Geocoding API is enabled for the key's
+Google Cloud project, billing is enabled, and the key's API and application
+restrictions allow Geocoding API requests from this application. Geocoding
+requires separate API access from isochrone requests. Never share your API key
+when reporting an error.
+
 Results are written to `OUTPUT_DIR` (`output/` by default):
 
 - `isochrones.geojson` — a FeatureCollection containing each waypoint polygon

@@ -86,6 +86,12 @@ working directory unless absolute.
 | `ORS_API_KEY` | None | ORS API key, when needed. |
 | `INPUT_FILE` | `data/waypoints.csv` | Waypoint CSV path. |
 | `OUTPUT_DIR` | `output` | Directory for generated files. |
+| `DEBUG` | `false` | Print input rows and waypoint processing details. |
+
+Set `DEBUG = true` in the INI file to trace each CSV row as it is read,
+validated, resolved, and sent for an isochrone. Boolean values `true`/`false`,
+`yes`/`no`, `on`/`off`, and `1`/`0` are accepted. Debug output includes
+addresses and coordinates, so treat it as private.
 
 Alternatively, omit `config.ini` and set environment variables. For example,
 Google is the default provider for time-based rows:
@@ -114,6 +120,9 @@ Google Cloud project, billing is enabled, and the key's API and application
 restrictions allow Geocoding API requests from this application. Geocoding
 requires separate API access from isochrone requests. Never share your API key
 when reporting an error.
+
+Isochrone HTTP errors include the provider's response details when available.
+Review those details for private information before sharing them.
 
 Results are written to `OUTPUT_DIR` (`output/` by default):
 

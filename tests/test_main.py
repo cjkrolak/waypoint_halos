@@ -4,15 +4,18 @@ from __future__ import annotations
 
 # built-in imports
 import configparser
+import io
 import json
 import os
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import Mock, patch
 
 # third-party imports
+import requests
 from shapely.geometry import shape
 
 # local imports
@@ -291,9 +294,69 @@ class IsochroneTests(unittest.TestCase):
             "180s",
         )
         self.assertEqual(
-            post.call_args.kwargs["json"]["origin"]["location"],
+            post.call_args.kwargs["json"]["location"],
             {"latitude": 45.0, "longitude": -93.0},
         )
+        self.assertNotIn("origin", post.call_args.kwargs["json"])
+
+    def test_isochrone_http_errors_include_safe_provider_details(self) -> None:
+        """Provider diagnostics preserve the HTTP response but redact keys."""
+        for body in (
+            b'{"error":{"status":"INVALID_ARGUMENT",'
+            b'"message":"Invalid location for secret-key"}}',
+            b"Invalid location for secret-key",
+        ):
+            with self.subTest(body=body):
+                response = requests.Response()
+                response.status_code = 400
+                response.url = main.GOOGLE_ISOCHRONE_URL
+                response._content = body
+                with patch("src.main.requests.post", return_value=response):
+                    with self.assertRaises(requests.HTTPError) as raised:
+                        main.fetch_google_isochrone(make_waypoint(), "secret-key")
+                self.assertIn("Invalid location", str(raised.exception))
+                self.assertNotIn("secret-key", str(raised.exception))
+                self.assertIs(raised.exception.response, response)
+
+    def test_isochrone_http_error_with_empty_body(self) -> None:
+        """A missing error body still reports the HTTP status."""
+        response = requests.Response()
+        response.status_code = 400
+        response.url = main.GOOGLE_ISOCHRONE_URL
+        response._content = b""
+        with patch("src.main.requests.post", return_value=response):
+            with self.assertRaisesRegex(requests.HTTPError, "400 Client Error"):
+                main.fetch_google_isochrone(make_waypoint(), "key")
+
+    def test_debug_reports_input_before_invalid_row_is_rejected(self) -> None:
+        """Debug output identifies the input row even when validation fails."""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "waypoints.csv"
+            path.write_text(
+                "label,physical_address,latitude,longitude,"
+                "distance_seconds,distance_miles\nBad,,45,-93,,\n",
+                encoding="utf-8",
+            )
+            output = io.StringIO()
+            with redirect_stdout(output):
+                with self.assertRaises(ValueError):
+                    main.load_waypoints(path, debug=True)
+        self.assertIn("Input row 2:", output.getvalue())
+        self.assertIn("Bad", output.getvalue())
+
+    def test_load_waypoints_is_quiet_by_default(self) -> None:
+        """Input rows are not printed unless debugging is enabled."""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "waypoints.csv"
+            path.write_text(
+                "label,physical_address,latitude,longitude,"
+                "distance_seconds,distance_miles\nPlace,,45,-93,120,\n",
+                encoding="utf-8",
+            )
+            output = io.StringIO()
+            with redirect_stdout(output):
+                main.load_waypoints(path)
+        self.assertEqual(output.getvalue(), "")
 
     def test_ors_request_converts_miles_to_meters(self) -> None:
         """ORS distance ranges are sent in meters with distance range type."""
@@ -544,7 +607,7 @@ class ConfigurationTests(unittest.TestCase):
             finally:
                 os.chdir(original_directory)
 
-        load.assert_called_once_with(Path("local.csv"))
+        load.assert_called_once_with(Path("local.csv"), debug=False)
         self.assertEqual(
             resolve.call_args_list[0].args, (inputs[0], "google", "file-google")
         )
@@ -561,6 +624,55 @@ class ConfigurationTests(unittest.TestCase):
         self.assertEqual(
             kml.call_args.args[2], Path("nested/results/isochrones.kml")
         )
+
+    def test_debug_setting_is_validated(self) -> None:
+        """The debug flag defaults off and rejects malformed settings."""
+        self.assertFalse(main._get_debug({}))
+        for value in ("true", "YES", "1", "on"):
+            self.assertTrue(main._get_debug({"DEBUG": value}))
+        for value in ("false", "NO", "0", "off"):
+            self.assertFalse(main._get_debug({"DEBUG": value}))
+        for value in ("", "sometimes"):
+            with self.assertRaisesRegex(ValueError, "DEBUG"):
+                main._get_debug({"DEBUG": value})
+
+    def test_main_debug_traces_rows_and_processing(self) -> None:
+        """INI debug traces each row and request without exposing API keys."""
+        with tempfile.TemporaryDirectory() as directory:
+            original_directory = Path.cwd()
+            try:
+                os.chdir(directory)
+                Path("config.ini").write_text(
+                    "[waypoint_halos.configuration]\n"
+                    "DEBUG = yes\n"
+                    "INPUT_FILE = local.csv\n"
+                    "GOOGLE_MAPS_API_KEY = private-key\n",
+                    encoding="utf-8",
+                )
+                Path("local.csv").write_text(
+                    "label,physical_address,latitude,longitude,"
+                    "distance_seconds,distance_miles\n"
+                    "First,,45,-93,120,\nSecond,,46,-94,180,\n",
+                    encoding="utf-8",
+                )
+                output = io.StringIO()
+                with (
+                    patch.dict(os.environ, {}, clear=True),
+                    patch("src.main.fetch_isochrone", return_value=square_geometry()),
+                    patch("src.main.time.sleep"),
+                    redirect_stdout(output),
+                ):
+                    main.main()
+            finally:
+                os.chdir(original_directory)
+        text = output.getvalue()
+        for expected in (
+            "Input row 2:", "Input row 3:", "Parsed row 2:", "Parsed row 3:",
+            "Resolving waypoint First", "Resolved waypoint:",
+            "Requesting isochrone for First", "Requesting isochrone for Second",
+        ):
+            self.assertIn(expected, text)
+        self.assertNotIn("private-key", text)
 
 
 if __name__ == "__main__":

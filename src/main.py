@@ -4,6 +4,7 @@ from __future__ import annotations
 
 # built-in imports
 import os
+import random
 import time
 from pathlib import Path
 from typing import Any
@@ -50,20 +51,32 @@ DEFAULT_SECONDS = 120
 METERS_PER_MILE = 1609.344
 REQUEST_TIMEOUT_SECONDS = 30
 REQUEST_DELAY_SECONDS = 0.2
+GOOGLE_ISOCHRONE_MAX_ATTEMPTS = 4
 
 
 def _post_json(
     url: str,
     headers: dict[str, str],
     payload: dict[str, Any],
+    retry_transient: bool = False,
 ) -> dict[str, Any]:
     """Post JSON to an isochrone API and return its decoded response."""
-    response = requests.post(
-        url,
-        headers=headers,
-        json=payload,
-        timeout=REQUEST_TIMEOUT_SECONDS,
-    )
+    max_attempts = GOOGLE_ISOCHRONE_MAX_ATTEMPTS if retry_transient else 1
+    for attempt in range(max_attempts):
+        response = requests.post(
+            url,
+            headers=headers,
+            json=payload,
+            timeout=REQUEST_TIMEOUT_SECONDS,
+        )
+        status = response.status_code
+        if not (
+            attempt + 1 < max_attempts
+            and isinstance(status, int)
+            and (status == 429 or 500 <= status < 600)
+        ):
+            break
+        time.sleep(2**attempt + random.uniform(0, 1))
     try:
         response.raise_for_status()
     except requests.exceptions.HTTPError as error:
@@ -271,7 +284,9 @@ def fetch_google_isochrone(
         ),
         "enableSmoothing": smooth,
     }
-    data = _post_json(GOOGLE_ISOCHRONE_URL, headers, payload)
+    data = _post_json(
+        GOOGLE_ISOCHRONE_URL, headers, payload, retry_transient=True
+    )
     return _google_geometry_from_response(data, waypoint.label)
 
 

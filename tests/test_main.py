@@ -320,6 +320,100 @@ class IsochroneTests(unittest.TestCase):
             with self.assertRaisesRegex(requests.HTTPError, "400 Client Error"):
                 main.fetch_google_isochrone(make_waypoint(), "key")
 
+    def test_google_retries_transient_errors_then_succeeds(self) -> None:
+        """Google rate limits and server errors retry the same request."""
+        for status in (429, 500, 502, 503, 504, 599):
+            with self.subTest(status=status):
+                failure = requests.Response()
+                failure.status_code = status
+                failure.url = main.GOOGLE_ISOCHRONE_URL
+                failure._content = b"temporary failure"
+                success = Mock()
+                success.json.return_value = {"geometry": square_geometry()}
+                with (
+                    patch(
+                        "src.main.requests.post",
+                        side_effect=[failure, success],
+                    ) as post,
+                    patch("src.main.random.uniform", return_value=0.25),
+                    patch("src.main.time.sleep") as sleep,
+                ):
+                    geometry = main.fetch_google_isochrone(
+                        make_waypoint(), "key"
+                    )
+
+                self.assertEqual(geometry, square_geometry())
+                self.assertEqual(post.call_count, 2)
+                self.assertEqual(post.call_args_list[0], post.call_args_list[1])
+                sleep.assert_called_once_with(1.25)
+
+    def test_google_exhausted_retries_report_final_error(self) -> None:
+        """Retries are bounded and retain redacted final provider diagnostics."""
+        responses = []
+        for attempt in range(4):
+            response = requests.Response()
+            response.status_code = 500
+            response.url = main.GOOGLE_ISOCHRONE_URL
+            response._content = (
+                f'{{"error":{{"status":"INTERNAL",'
+                f'"message":"failure {attempt} secret-key"}}}}'
+            ).encode()
+            responses.append(response)
+        with (
+            patch("src.main.requests.post", side_effect=responses) as post,
+            patch("src.main.random.uniform", return_value=0.25),
+            patch("src.main.time.sleep") as sleep,
+        ):
+            with self.assertRaises(requests.HTTPError) as raised:
+                main.fetch_google_isochrone(make_waypoint(), "secret-key")
+
+        self.assertEqual(post.call_count, 4)
+        self.assertEqual(
+            [call.args[0] for call in sleep.call_args_list],
+            [1.25, 2.25, 4.25],
+        )
+        self.assertIs(raised.exception.response, responses[-1])
+        self.assertIn("INTERNAL: failure 3 [redacted]", str(raised.exception))
+        self.assertNotIn("secret-key", str(raised.exception))
+
+    def test_non_retryable_and_ors_errors_are_not_retried(self) -> None:
+        """Google client errors and ORS errors still fail immediately."""
+        for provider, status in (
+            ("google", 400),
+            ("google", 403),
+            ("google", 404),
+            ("ors", 500),
+        ):
+            with self.subTest(provider=provider, status=status):
+                response = requests.Response()
+                response.status_code = status
+                response.url = "https://example.com/isochrone"
+                response._content = b"failure"
+                with (
+                    patch("src.main.requests.post", return_value=response) as post,
+                    patch("src.main.time.sleep") as sleep,
+                ):
+                    with self.assertRaises(requests.HTTPError):
+                        main.fetch_isochrone(
+                            make_waypoint(provider=provider), "key"
+                        )
+                post.assert_called_once()
+                sleep.assert_not_called()
+
+    def test_google_transport_errors_are_not_retried(self) -> None:
+        """Transport exceptions continue to propagate without being masked."""
+        with (
+            patch(
+                "src.main.requests.post",
+                side_effect=requests.exceptions.Timeout,
+            ) as post,
+            patch("src.main.time.sleep") as sleep,
+        ):
+            with self.assertRaises(requests.exceptions.Timeout):
+                main.fetch_google_isochrone(make_waypoint(), "key")
+        post.assert_called_once()
+        sleep.assert_not_called()
+
     def test_debug_reports_input_before_invalid_row_is_rejected(self) -> None:
         """Debug output identifies the input row even when validation fails."""
         with tempfile.TemporaryDirectory() as directory:

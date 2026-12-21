@@ -128,6 +128,9 @@ def _google_geometry_from_response(
 
     isochrone = data.get("isochrone")
     if isinstance(isochrone, dict):
+        geometry = isochrone.get("geoJson")
+        if isinstance(geometry, dict):
+            return geometry
         geometry = isochrone.get("geometry")
         if isinstance(geometry, dict):
             return geometry

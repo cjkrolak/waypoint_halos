@@ -344,6 +344,20 @@ class IsochroneTests(unittest.TestCase):
         self.assertIn("Input row 2:", output.getvalue())
         self.assertIn("Bad", output.getvalue())
 
+    def test_load_waypoints_is_quiet_by_default(self) -> None:
+        """Input rows are not printed unless debugging is enabled."""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "waypoints.csv"
+            path.write_text(
+                "label,physical_address,latitude,longitude,"
+                "distance_seconds,distance_miles\nPlace,,45,-93,120,\n",
+                encoding="utf-8",
+            )
+            output = io.StringIO()
+            with redirect_stdout(output):
+                main.load_waypoints(path)
+        self.assertEqual(output.getvalue(), "")
+
     def test_ors_request_converts_miles_to_meters(self) -> None:
         """ORS distance ranges are sent in meters with distance range type."""
         response = Mock()

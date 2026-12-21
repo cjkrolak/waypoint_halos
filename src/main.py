@@ -673,8 +673,10 @@ def _load_config(
     except FileNotFoundError:
         return settings
 
-    if parser.sections() != ["waypoint_halos"]:
-        raise ValueError(f"{config_path} must contain a [waypoint_halos] section")
+    if parser.sections() != ["waypoint_halos.configuration"]:
+        raise ValueError(
+            f"{config_path} must contain a [waypoint_halos.configuration] section"
+        )
     allowed = {
         "ISOCHRONE_PROVIDER",
         "GOOGLE_MAPS_API_KEY",
@@ -682,7 +684,7 @@ def _load_config(
         "INPUT_FILE",
         "OUTPUT_DIR",
     }
-    for name, value in parser.items("waypoint_halos"):
+    for name, value in parser.items("waypoint_halos.configuration"):
         if name not in allowed:
             raise ValueError(f"Unknown configuration setting: {name}")
         settings[name] = value

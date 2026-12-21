@@ -418,7 +418,7 @@ class ConfigurationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "config.ini"
             path.write_text(
-                "[waypoint_halos]\n"
+                "[waypoint_halos.configuration]\n"
                 "isochrone_provider = ors\n"
                 "ors_api_key = file%key\n"
                 "input_file = local.csv\n",
@@ -448,11 +448,14 @@ class ConfigurationTests(unittest.TestCase):
     def test_invalid_ini_settings_do_not_fall_back(self) -> None:
         """Invalid or empty INI values are reported rather than ignored."""
         cases = [
-            ("[waypoint_halos]\nISOCHRONE_PROVIDER = invalid\n", "provider"),
-            ("[waypoint_halos]\nORS_API_KEY = \n", "key"),
-            ("[waypoint_halos]\nINPUT_FILE = \n", "path"),
-            ("[waypoint_halos]\nOUTPUT_DIR = \n", "output"),
-            ("[waypoint_halos]\nTYPO = value\n", "unknown"),
+            (
+                "[waypoint_halos.configuration]\nISOCHRONE_PROVIDER = invalid\n",
+                "provider",
+            ),
+            ("[waypoint_halos.configuration]\nORS_API_KEY = \n", "key"),
+            ("[waypoint_halos.configuration]\nINPUT_FILE = \n", "path"),
+            ("[waypoint_halos.configuration]\nOUTPUT_DIR = \n", "output"),
+            ("[waypoint_halos.configuration]\nTYPO = value\n", "unknown"),
             ("[wrong]\nkey = value\n", "section"),
             ("not an ini file\n", "syntax"),
         ]
@@ -484,7 +487,7 @@ class ConfigurationTests(unittest.TestCase):
             try:
                 os.chdir(directory)
                 Path("config.ini").write_text(
-                    "[waypoint_halos]\n"
+                    "[waypoint_halos.configuration]\n"
                     "INPUT_FILE = local.csv\n"
                     "OUTPUT_DIR = nested/results\n"
                     "GOOGLE_MAPS_API_KEY = file-google\n",

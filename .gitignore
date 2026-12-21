@@ -1,2 +1,4 @@
 # Waypoint input can contain private addresses and is user-specific.
 /data/waypoints.csv
+
+__pycache__/

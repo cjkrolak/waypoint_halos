@@ -145,14 +145,17 @@ def _parse_waypoint_row(
         longitude=longitude,
         distance_seconds=seconds,
         distance_miles=miles,
+        waypoint_type=(row.get("waypoint_type") or "").strip(),
     )
 
 
 def load_waypoints(
     input_path: Path = INPUT_FILE,
     debug: bool = False,
+    include_types: frozenset[str] = frozenset(),
+    exclude_types: frozenset[str] = frozenset(),
 ) -> list[WaypointInput]:
-    """Read and validate the user's waypoint CSV file."""
+    """Read and validate the selected rows of the user's waypoint CSV file."""
     if not input_path.is_file():
         raise FileNotFoundError(
             f"Input file not found: {input_path}. Copy "
@@ -181,14 +184,25 @@ def load_waypoints(
             raise ValueError(f"Input file is missing required columns: {missing}")
 
         waypoints = []
+        has_rows = False
         for row_number, row in enumerate(reader, start=2):
+            has_rows = True
             if debug:
                 print(f"Input row {row_number}: {row}")
+            waypoint_type = (row.get("waypoint_type") or "").strip()
+            if (include_types and waypoint_type not in include_types) or (
+                waypoint_type in exclude_types
+            ):
+                if debug:
+                    print(f"Skipped row {row_number}: waypoint type filter")
+                continue
             waypoint = _parse_waypoint_row(row, row_number)
             if debug:
                 print(f"Parsed row {row_number}: {waypoint}")
             waypoints.append(waypoint)
 
     if not waypoints:
+        if has_rows:
+            raise ValueError(f"No waypoint rows match the type filters: {input_path}")
         raise ValueError(f"Input file contains no waypoint rows: {input_path}")
     return waypoints

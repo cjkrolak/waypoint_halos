@@ -23,6 +23,7 @@ class WaypointInput:
     longitude: float | None
     distance_seconds: int | None
     distance_miles: float | None
+    waypoint_type: str = ""
 
 
 @dataclass(frozen=True)

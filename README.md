@@ -37,6 +37,7 @@ Each CSV row has these columns, in this order:
 | `longitude` | Longitude, when using GPS coordinates. |
 | `distance_seconds` | Positive travel-time limit in seconds. |
 | `distance_miles` | Positive travel-distance limit in miles. |
+| `waypoint_type` | Optional type for filtering, such as `access` or `office`. |
 
 For each row, provide exactly one location: either `physical_address` or both
 `latitude` and `longitude`. Provide exactly one range: either
@@ -44,6 +45,8 @@ For each row, provide exactly one location: either `physical_address` or both
 a coordinate-based 120-second waypoint has values in `label`, `latitude`,
 `longitude`, and `distance_seconds`; an address-based 5-mile waypoint has
 values in `label`, `physical_address`, and `distance_miles`.
+The `waypoint_type` column may be omitted from older CSV files; missing or
+empty values are treated as untyped.
 
 The script geocodes address rows automatically. Coordinate rows are sent
 directly to the selected routing provider. Google supports time-based
@@ -87,6 +90,16 @@ working directory unless absolute.
 | `INPUT_FILE` | `data/waypoints.csv` | Waypoint CSV path. |
 | `OUTPUT_DIR` | `output` | Directory for generated files. |
 | `DEBUG` | `false` | Print input rows and waypoint processing details. |
+| `WAYPOINT_TYPES_INCLUDE` | None | Comma-separated types to include. |
+| `WAYPOINT_TYPES_EXCLUDE` | None | Comma-separated types to exclude. |
+
+By default all waypoint types, including untyped rows, are included. Set either
+filter or both to select rows before validation and API requests. Type matching
+is case-sensitive, and surrounding whitespace is ignored. When both filters
+are set, a row must match the include list and must not match the exclude list;
+exclusion takes precedence. Untyped rows do not match either list. Omit a
+setting to disable that filter; empty settings or empty list entries are
+invalid. An error is reported if no rows match.
 
 Set `DEBUG = true` in the INI file to trace each CSV row as it is read,
 validated, resolved, and sent for an isochrone. Boolean values `true`/`false`,

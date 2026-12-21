@@ -21,6 +21,7 @@ from .config import (
     _get_debug,
     _get_path,
     _get_provider,
+    _get_type_filter,
     _load_config,
 )
 from .exports import (
@@ -421,7 +422,12 @@ def main() -> None:
     input_path = _get_path(settings, "INPUT_FILE", INPUT_FILE)
     output_dir = _get_path(settings, "OUTPUT_DIR", Path("output"))
     debug = _get_debug(settings)
-    waypoint_inputs = load_waypoints(input_path, debug=debug)
+    include_types = _get_type_filter(settings, "WAYPOINT_TYPES_INCLUDE")
+    exclude_types = _get_type_filter(settings, "WAYPOINT_TYPES_EXCLUDE")
+    waypoint_inputs = load_waypoints(
+        input_path, debug=debug, include_types=include_types,
+        exclude_types=exclude_types,
+    )
     default_provider = _get_provider(settings)
     providers = {
         _provider_for_waypoint(waypoint, default_provider)

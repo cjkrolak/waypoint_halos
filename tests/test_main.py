@@ -92,6 +92,50 @@ class IsochroneTests(unittest.TestCase):
         self.assertEqual(waypoints[1].physical_address, "100 Main St, Example, CA")
         self.assertEqual(waypoints[1].distance_miles, 5.0)
 
+    def test_load_waypoints_reads_supported_encodings(self) -> None:
+        """UTF-8, UTF-8 with BOM, and Windows-1252 preserve waypoint text."""
+        content = (
+            "label,physical_address,latitude,longitude,"
+            "distance_seconds,distance_miles\r\n"
+            "Café,,45,-93,120,\r\n"
+            "Place,123 O’Brien St,,,,5\r\n"
+        )
+        for encoding in ("utf-8", "utf-8-sig", "cp1252"):
+            with (
+                self.subTest(encoding=encoding),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                path = Path(directory) / "waypoints.csv"
+                path.write_bytes(content.encode(encoding))
+                waypoints = main.load_waypoints(path)
+
+                self.assertEqual(waypoints[0].label, "Café")
+                self.assertEqual(waypoints[1].physical_address, "123 O’Brien St")
+
+    def test_load_waypoints_decodes_windows_text_after_first_buffer(self) -> None:
+        """A non-UTF-8 character in a later row still selects Windows-1252."""
+        content = (
+            "label,physical_address,latitude,longitude,"
+            "distance_seconds,distance_miles\n"
+            + "A" * 10000
+            + ",,45,-93,120,\n"
+            + "O’Brien,,45,-93,120,\n"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "waypoints.csv"
+            path.write_bytes(content.encode("cp1252"))
+            waypoints = main.load_waypoints(path)
+
+        self.assertEqual(waypoints[1].label, "O’Brien")
+
+    def test_load_waypoints_reports_unsupported_encoding(self) -> None:
+        """Bytes invalid in both supported encodings get an actionable error."""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "waypoints.csv"
+            path.write_bytes(b"label,physical_address\n\x81")
+            with self.assertRaisesRegex(ValueError, "UTF-8.*Windows-1252"):
+                main.load_waypoints(path)
+
     def test_example_csv_is_valid(self) -> None:
         """The checked-in example input follows the documented CSV schema."""
         example_path = (

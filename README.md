@@ -24,6 +24,9 @@ Copy [`data/waypoints.example.csv`](data/waypoints.example.csv) to
 [`.gitignore`](.gitignore) because it may contain private addresses. The example
 file is safe to keep under version control.
 
+Save the CSV as UTF-8 (with or without a BOM) or Windows-1252. UTF-8 is
+preferred; files that are not valid UTF-8 are decoded as Windows-1252.
+
 Each CSV row has these columns, in this order:
 
 | Column | Required value |

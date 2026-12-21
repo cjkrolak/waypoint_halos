@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 # built-in imports
+import configparser
 import csv
 import io
 import json
@@ -32,6 +33,7 @@ ORS_ISOCHRONE_URL = (
     "https://api.openrouteservice.org/v2/isochrones/driving-car"
 )
 INPUT_FILE = Path("data/waypoints.csv")
+CONFIG_FILE = Path("config.ini")
 DEFAULT_SECONDS = 120
 METERS_PER_MILE = 1609.344
 REQUEST_TIMEOUT_SECONDS = 30
@@ -657,9 +659,49 @@ def write_kml(
     output_path.write_text(kml, encoding="utf-8")
 
 
+def _load_config(
+    environment: dict[str, str],
+    config_path: Path = CONFIG_FILE,
+) -> dict[str, str]:
+    """Overlay optional INI settings on the environment."""
+    settings = dict(environment)
+    parser = configparser.ConfigParser(interpolation=None)
+    parser.optionxform = str.upper
+    try:
+        with config_path.open(encoding="utf-8") as config_file:
+            parser.read_file(config_file)
+    except FileNotFoundError:
+        return settings
+
+    if parser.sections() != ["waypoint_halos"]:
+        raise ValueError(f"{config_path} must contain a [waypoint_halos] section")
+    allowed = {
+        "ISOCHRONE_PROVIDER",
+        "GOOGLE_MAPS_API_KEY",
+        "ORS_API_KEY",
+        "INPUT_FILE",
+        "OUTPUT_DIR",
+    }
+    for name, value in parser.items("waypoint_halos"):
+        if name not in allowed:
+            raise ValueError(f"Unknown configuration setting: {name}")
+        settings[name] = value
+    return settings
+
+
+def _get_path(settings: dict[str, str], name: str, default: Path) -> Path:
+    """Read a configured path, rejecting empty values."""
+    if name not in settings:
+        return default
+    value = settings[name].strip()
+    if not value:
+        raise ValueError(f"{name} must not be empty")
+    return Path(value)
+
+
 def _get_provider(environment: dict[str, str]) -> Provider:
-    """Read and validate the provider setting from an environment mapping."""
-    provider = environment.get("ISOCHRONE_PROVIDER", "google").lower()
+    """Read and validate the provider setting from a configuration mapping."""
+    provider = environment.get("ISOCHRONE_PROVIDER", "google").strip().lower()
     if provider not in ("google", "ors"):
         raise ValueError(
             "ISOCHRONE_PROVIDER must be either 'google' or 'ors'"
@@ -672,20 +714,23 @@ def _get_api_key(provider: Provider, environment: dict[str, str]) -> str:
     variable = "GOOGLE_MAPS_API_KEY" if provider == "google" else "ORS_API_KEY"
     api_key = environment.get(variable)
     if not api_key or not api_key.strip():
-        raise ValueError(f"Set the {variable} environment variable")
+        raise ValueError(f"Set {variable} in config.ini or the environment")
     return api_key
 
 
 def main() -> None:
     """Load waypoint input, request isochrones, and write GeoJSON and KML."""
-    waypoint_inputs = load_waypoints()
-    default_provider = _get_provider(os.environ)
+    settings = _load_config(os.environ)
+    input_path = _get_path(settings, "INPUT_FILE", INPUT_FILE)
+    output_dir = _get_path(settings, "OUTPUT_DIR", Path("output"))
+    waypoint_inputs = load_waypoints(input_path)
+    default_provider = _get_provider(settings)
     providers = {
         _provider_for_waypoint(waypoint, default_provider)
         for waypoint in waypoint_inputs
     }
     api_keys = {
-        provider: _get_api_key(provider, os.environ)
+        provider: _get_api_key(provider, settings)
         for provider in providers
     }
     waypoints = [
@@ -698,7 +743,6 @@ def main() -> None:
     ]
     features = build_features(waypoints, api_keys)
 
-    output_dir = Path("output")
     output_dir.mkdir(exist_ok=True)
     write_geojson(features, output_dir / "isochrones.geojson")
     write_kml(waypoints, features, output_dir / "isochrones.kml")

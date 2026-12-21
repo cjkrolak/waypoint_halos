@@ -245,6 +245,52 @@ class IsochroneTests(unittest.TestCase):
         )
         self.assertNotIn("origin", post.call_args.kwargs["json"])
 
+    def test_google_response_geojson_builds_features(self) -> None:
+        """Google's nested MultiPolygon survives feature and union generation."""
+        geometry = {
+            "type": "MultiPolygon",
+            "coordinates": [
+                [
+                    [[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]],
+                    [[1, 1], [1, 2], [2, 2], [2, 1], [1, 1]],
+                ],
+                [[[5, 0], [6, 0], [6, 1], [5, 1], [5, 0]]],
+            ],
+        }
+        response = Mock()
+        response.json.return_value = {"isochrone": {"geoJson": geometry}}
+        with patch("src.main.requests.post", return_value=response):
+            features = main.build_features([make_waypoint()], {"google": "key"})
+
+        self.assertEqual(len(features), 2)
+        self.assertTrue(shape(features[0]["geometry"]).equals(shape(geometry)))
+        self.assertTrue(shape(features[1]["geometry"]).equals(shape(geometry)))
+
+    def test_google_response_legacy_formats_and_invalid_shapes(self) -> None:
+        """Existing response formats remain supported and bad shapes fail clearly."""
+        geometry = square_geometry()
+        for data in (
+            {"geometry": geometry},
+            {"isochrone": {"geometry": geometry}},
+            {"polygon": geometry},
+        ):
+            with self.subTest(data=data):
+                self.assertEqual(
+                    main._google_geometry_from_response(data, "Test"), geometry
+                )
+
+        for data in (
+            {},
+            {"isochrone": None},
+            {"isochrone": {}},
+            {"isochrone": {"geoJson": None}},
+        ):
+            with self.subTest(data=data):
+                with self.assertRaisesRegex(
+                    ValueError, "Unexpected Isochrones API response keys for Test"
+                ):
+                    main._google_geometry_from_response(data, "Test")
+
     def test_isochrone_http_errors_include_safe_provider_details(self) -> None:
         """Provider diagnostics preserve the HTTP response but redact keys."""
         for body in (

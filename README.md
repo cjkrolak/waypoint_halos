@@ -37,7 +37,7 @@ Each CSV row has these columns, in this order:
 | `longitude` | Longitude, when using GPS coordinates. |
 | `distance_seconds` | Positive travel-time limit in seconds. |
 | `distance_miles` | Positive travel-distance limit in miles. |
-| `waypoint_type` | Optional type for filtering, such as `access` or `office`. |
+| `waypoint_type` | Optional type for filtering and shading, such as `access` or `office`. |
 
 For each row, provide exactly one location: either `physical_address` or both
 `latitude` and `longitude`. Provide exactly one range: either
@@ -146,6 +146,13 @@ Results are written to `OUTPUT_DIR` (`output/` by default):
   and a combined-coverage polygon.
 - `isochrones.kml` — waypoint pins and polygons for Google Earth and compatible
   mapping tools.
+
+  Halo polygons are shaded by `waypoint_type`: matching types share a color,
+  distinct types (including untyped rows) receive different colors, and combined
+  coverage retains its own style. Colors are assigned in sorted type order for
+  the selected rows, so they may change when the set of types changes. GeoJSON
+  includes the type and Simple Style color properties; styling depends on the
+  viewer. KML contains the corresponding polygon styles.
 
 Waypoint labels include their driving limit, such as `Waypoint 1 (120 seconds
 drive)` or `Waypoint 2 (3 mile drive)`. GeoJSON halo `name` and `waypoint`

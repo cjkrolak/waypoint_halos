@@ -256,6 +256,7 @@ def resolve_waypoint(
         distance_seconds=waypoint_input.distance_seconds,
         distance_miles=waypoint_input.distance_miles,
         provider=provider,
+        waypoint_type=waypoint_input.waypoint_type,
     )
 
 
@@ -361,6 +362,7 @@ def _make_halo_feature(
             "distance_seconds": waypoint.distance_seconds,
             "distance_miles": waypoint.distance_miles,
             "provider": waypoint.provider,
+            "waypoint_type": waypoint.waypoint_type,
             "kind": "halo",
         },
         "geometry": mapping(polygon),

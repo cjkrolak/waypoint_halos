@@ -122,7 +122,10 @@ requires separate API access from isochrone requests. Never share your API key
 when reporting an error.
 
 Isochrone HTTP errors include the provider's response details when available.
-Review those details for private information before sharing them.
+Google isochrone requests automatically retry HTTP 429 and 5xx responses up to
+three times with exponential backoff and jitter. If the error persists, the
+last error is reported; retrying cannot resolve a persistent provider failure.
+Review error details for private information before sharing them.
 
 Results are written to `OUTPUT_DIR` (`output/` by default):
 

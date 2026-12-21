@@ -147,6 +147,11 @@ Results are written to `OUTPUT_DIR` (`output/` by default):
 - `isochrones.kml` — waypoint pins and polygons for Google Earth and compatible
   mapping tools.
 
+Waypoint labels include their driving limit, such as `Waypoint 1 (120 seconds
+drive)` or `Waypoint 2 (3 mile drive)`. GeoJSON halo `name` and `waypoint`
+properties and KML pin and halo names use these labels; combined coverage
+retains its own name.
+
 ## Tests
 
 Unit tests mock geocoding and routing API calls, so they do not require API

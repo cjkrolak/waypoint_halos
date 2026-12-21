@@ -38,7 +38,7 @@ from .input import (
     _validate_coordinates,
     load_waypoints,
 )
-from .models import Provider, Waypoint, WaypointInput
+from .models import Provider, Waypoint, WaypointInput, waypoint_output_label
 
 GOOGLE_GEOCODING_URL = "https://maps.googleapis.com/maps/api/geocode/json"
 GOOGLE_ISOCHRONE_URL = (
@@ -341,15 +341,6 @@ def fetch_isochrone(
     return fetch_ors_isochrone(waypoint, api_key)
 
 
-def _range_label(waypoint: Waypoint) -> str:
-    """Format the configured limit for display in feature names."""
-    if waypoint.distance_seconds is not None:
-        return f"{waypoint.distance_seconds} seconds"
-    if waypoint.distance_miles is not None:
-        return f"{waypoint.distance_miles:g} miles"
-    raise ValueError(f"No distance limit supplied for {waypoint.label}")
-
-
 def _make_halo_feature(
     waypoint: Waypoint,
     geometry: dict[str, Any],
@@ -358,11 +349,12 @@ def _make_halo_feature(
     polygon = shape(geometry)
     if not polygon.is_valid:
         polygon = polygon.buffer(0)
+    label = waypoint_output_label(waypoint)
     return {
         "type": "Feature",
         "properties": {
-            "name": f"{waypoint.label} ({_range_label(waypoint)} drive)",
-            "waypoint": waypoint.label,
+            "name": label,
+            "waypoint": label,
             "physical_address": waypoint.physical_address,
             "latitude": waypoint.lat,
             "longitude": waypoint.lon,

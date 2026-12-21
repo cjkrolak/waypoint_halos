@@ -11,7 +11,7 @@ from xml.sax.saxutils import escape
 # third-party imports
 
 # local imports
-from .models import Waypoint
+from .models import Waypoint, waypoint_output_label
 
 
 def write_geojson(
@@ -95,7 +95,7 @@ def write_kml(
     )
     placemarks = [
         "<Placemark>"
-        f"<name>{escape(waypoint.label)}</name>"
+        f"<name>{escape(waypoint_output_label(waypoint))}</name>"
         "<styleUrl>#pinStyle</styleUrl>"
         f"<Point><coordinates>{waypoint.lon},{waypoint.lat},0</coordinates>"
         "</Point></Placemark>"

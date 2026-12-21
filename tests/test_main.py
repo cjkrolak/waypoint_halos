@@ -604,7 +604,54 @@ class IsochroneTests(unittest.TestCase):
             element.text
             for element in root.findall(".//kml:Placemark/kml:name", namespace)
         ]
-        self.assertEqual(names, ["A & B", "Halo & coverage"])
+        self.assertEqual(names, ["A & B (120 seconds drive)", "Halo & coverage"])
+
+    def test_output_labels_include_each_waypoint_range(self) -> None:
+        """GeoJSON labels and KML pins and halos show each configured range."""
+        waypoints = [
+            make_waypoint(label="Time & place", distance_seconds=120),
+            make_waypoint(
+                label="Distance",
+                provider="ors",
+                distance_seconds=None,
+                distance_miles=3.0,
+            ),
+            make_waypoint(
+                label="Fraction",
+                provider="ors",
+                distance_seconds=None,
+                distance_miles=1.23456789,
+            ),
+            make_waypoint(label="Short", distance_seconds=1),
+        ]
+        expected = [
+            "Time & place (120 seconds drive)",
+            "Distance (3 mile drive)",
+            "Fraction (1.23456789 mile drive)",
+            "Short (1 second drive)",
+        ]
+        with patch("src.main.fetch_isochrone", return_value=square_geometry()):
+            features = main.build_features(
+                waypoints, {"google": "key", "ors": "key"}, request_delay=0
+            )
+        with tempfile.TemporaryDirectory() as directory:
+            geojson_path = Path(directory) / "output.geojson"
+            kml_path = Path(directory) / "output.kml"
+            main.write_geojson(features, geojson_path)
+            main.write_kml(waypoints, features, kml_path)
+            collection = json.loads(geojson_path.read_text(encoding="utf-8"))
+            root = ET.parse(kml_path).getroot()
+
+        properties = [feature["properties"] for feature in collection["features"]]
+        self.assertEqual([item["name"] for item in properties[:-1]], expected)
+        self.assertEqual([item["waypoint"] for item in properties[:-1]], expected)
+        self.assertEqual(properties[-1]["name"], "Combined Coverage")
+        namespace = {"kml": "http://www.opengis.net/kml/2.2"}
+        names = [
+            element.text
+            for element in root.findall(".//kml:Placemark/kml:name", namespace)
+        ]
+        self.assertEqual(names, expected + expected + ["Combined Coverage"])
 
     def test_provider_and_key_configuration_are_validated(self) -> None:
         """Configuration rejects unsupported providers and missing keys."""

@@ -37,3 +37,17 @@ class Waypoint:
     distance_seconds: int | None
     distance_miles: float | None
     provider: Provider
+
+
+def waypoint_output_label(waypoint: Waypoint) -> str:
+    """Format a waypoint label with its driving time or distance."""
+    if waypoint.distance_seconds is not None:
+        seconds = waypoint.distance_seconds
+        unit = "second" if seconds == 1 else "seconds"
+        limit = f"{seconds} {unit}"
+    elif waypoint.distance_miles is not None:
+        miles = str(waypoint.distance_miles).removesuffix(".0")
+        limit = f"{miles} mile"
+    else:
+        raise ValueError(f"No distance limit supplied for {waypoint.label}")
+    return f"{waypoint.label} ({limit} drive)"

@@ -1,3 +1,3 @@
-label,physical_address,latitude,longitude,distance_seconds,distance_miles
-North Access,,46.7900,-93.3100,120,
-"Googleplex","1600 Amphitheatre Parkway, Mountain View, CA",,,180,
+label,physical_address,latitude,longitude,distance_seconds,distance_miles,waypoint_type
+North Access,,46.7900,-93.3100,120,,access
+"Googleplex","1600 Amphitheatre Parkway, Mountain View, CA",,,180,,office

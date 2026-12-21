@@ -189,6 +189,56 @@ class ConfigurationTests(unittest.TestCase):
                     {"WAYPOINT_TYPES_INCLUDE": value}, "WAYPOINT_TYPES_INCLUDE"
                 )
 
+    def test_type_colors_are_validated(self) -> None:
+        """Color mappings preserve type case and require hexadecimal RGB."""
+        self.assertEqual(main._get_type_colors({}), {})
+        self.assertEqual(
+            main._get_type_colors({
+                "WAYPOINT_TYPE_COLORS": '{"Park & school": "#12aBcD", "": "#000000"}'
+            }),
+            {"Park & school": "12abcd", "": "000000"},
+        )
+        for value in (
+            "", "{}", "[]", '["park", "#123456"]',
+            '{"park": "red"}', '{"park": "#123"}', '{"park": "#12345g"}',
+            '{" park": "#123456"}', '{"park": 123}',
+            '{"park": "#123456", "park": "#654321"}',
+        ):
+            with self.subTest(value=value), self.assertRaisesRegex(
+                ValueError, "WAYPOINT_TYPE_COLORS"
+            ):
+                main._get_type_colors({"WAYPOINT_TYPE_COLORS": value})
+
+    def test_main_exports_configured_colors(self) -> None:
+        """INI color choices reach both outputs before any provider requests."""
+        with tempfile.TemporaryDirectory() as directory:
+            original_directory = Path.cwd()
+            try:
+                os.chdir(directory)
+                Path("config.ini").write_text(
+                    "[waypoint_halos.configuration]\n"
+                    'WAYPOINT_TYPE_COLORS = {"park": "#123456"}\n'
+                    "GOOGLE_MAPS_API_KEY = test-key\n"
+                    "INPUT_FILE = local.csv\n",
+                    encoding="utf-8",
+                )
+                Path("local.csv").write_text(
+                    "label,physical_address,latitude,longitude,"
+                    "distance_seconds,distance_miles,waypoint_type\n"
+                    "Park,,45,-93,120,,park\n",
+                    encoding="utf-8",
+                )
+                with (
+                    patch.dict(os.environ, {}, clear=True),
+                    patch("src.main.fetch_isochrone", return_value=square_geometry()),
+                    redirect_stdout(io.StringIO()),
+                ):
+                    main.main()
+                self.assertIn('#123456', Path("output/isochrones.geojson").read_text())
+                self.assertIn("55563412", Path("output/isochrones.kml").read_text())
+            finally:
+                os.chdir(original_directory)
+
     def test_main_filters_before_requesting_providers(self) -> None:
         """INI filters are applied before determining API keys and requests."""
         with tempfile.TemporaryDirectory() as directory:

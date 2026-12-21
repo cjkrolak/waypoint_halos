@@ -4,6 +4,8 @@ from __future__ import annotations
 
 # built-in imports
 import configparser
+import json
+import re
 from pathlib import Path
 
 # third-party imports
@@ -41,6 +43,7 @@ def _load_config(
         "DEBUG",
         "WAYPOINT_TYPES_INCLUDE",
         "WAYPOINT_TYPES_EXCLUDE",
+        "WAYPOINT_TYPE_COLORS",
     }
     for name, value in parser.items("waypoint_halos.configuration"):
         if name not in allowed:
@@ -85,6 +88,38 @@ def _get_type_filter(settings: dict[str, str], name: str) -> frozenset[str]:
     if any(not item for item in types):
         raise ValueError(f"{name} must contain a comma-separated list of types")
     return frozenset(types)
+
+
+def _get_type_colors(settings: dict[str, str]) -> dict[str, str]:
+    """Read case-sensitive waypoint type to hexadecimal RGB color mappings."""
+    if "WAYPOINT_TYPE_COLORS" not in settings:
+        return {}
+    try:
+        pairs = json.loads(
+            settings["WAYPOINT_TYPE_COLORS"],
+            object_pairs_hook=lambda items: items,
+        )
+    except (ValueError, TypeError) as error:
+        raise ValueError("WAYPOINT_TYPE_COLORS must be a JSON object") from error
+    if not isinstance(pairs, list) or not pairs:
+        raise ValueError("WAYPOINT_TYPE_COLORS must be a non-empty JSON object")
+    colors = {}
+    for pair in pairs:
+        if not isinstance(pair, tuple) or len(pair) != 2:
+            raise ValueError("WAYPOINT_TYPE_COLORS must be a JSON object")
+        name, value = pair
+        if (
+            not isinstance(name, str)
+            or name != name.strip()
+            or name in colors
+            or not isinstance(value, str)
+            or not re.fullmatch(r"#[0-9a-fA-F]{6}", value)
+        ):
+            raise ValueError(
+                "WAYPOINT_TYPE_COLORS requires unique type names and #RRGGBB colors"
+            )
+        colors[name] = value[1:].lower()
+    return colors
 
 
 def _get_api_key(provider: Provider, environment: dict[str, str]) -> str:

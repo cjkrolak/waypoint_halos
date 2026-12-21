@@ -22,6 +22,7 @@ from .config import (
     _get_path,
     _get_provider,
     _get_type_filter,
+    _get_type_colors,
     _load_config,
 )
 from .exports import (
@@ -418,6 +419,7 @@ def main() -> None:
     debug = _get_debug(settings)
     include_types = _get_type_filter(settings, "WAYPOINT_TYPES_INCLUDE")
     exclude_types = _get_type_filter(settings, "WAYPOINT_TYPES_EXCLUDE")
+    type_colors = _get_type_colors(settings)
     waypoint_inputs = load_waypoints(
         input_path, debug=debug, include_types=include_types,
         exclude_types=exclude_types,
@@ -447,8 +449,8 @@ def main() -> None:
     features = build_features(waypoints, api_keys, debug=debug)
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    write_geojson(features, output_dir / "isochrones.geojson")
-    write_kml(waypoints, features, output_dir / "isochrones.kml")
+    write_geojson(features, output_dir / "isochrones.geojson", type_colors)
+    write_kml(waypoints, features, output_dir / "isochrones.kml", type_colors)
     print(f"Wrote {len(features)} features to {output_dir.resolve()}")
 
 

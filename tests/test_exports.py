@@ -104,3 +104,63 @@ class ExportTests(unittest.TestCase):
             for index in range(2000)
         ]
         self.assertEqual(len(set(_halo_colors(features).values())), len(features))
+
+    def test_configured_colors_and_type_data_are_exported(self) -> None:
+        """Both formats share overrides and expose type data for a legend."""
+        types = ["Park & school", "office", "", "third"]
+        features = [
+            {
+                "type": "Feature",
+                "properties": {
+                    "name": f"Halo {index}",
+                    "kind": "halo",
+                    "waypoint_type": waypoint_type,
+                },
+                "geometry": square_geometry(index * 2),
+            }
+            for index, waypoint_type in enumerate(types)
+        ]
+        configured = {"Park & school": "e62e2e", "": "123456"}
+        colors = _halo_colors(features, configured)
+        self.assertEqual(colors["Park & school"], "e62e2e")
+        self.assertEqual(colors[""], "123456")
+        self.assertEqual(len(set(colors.values())), len(types))
+        self.assertEqual(colors, _halo_colors(list(reversed(features)), configured))
+        for waypoint_type in ("office", "third"):
+            rgb = colors[waypoint_type]
+            red, green, blue = (int(rgb[i:i + 2], 16) for i in (0, 2, 4))
+            self.assertGreater(
+                (red - 230) ** 2 + (green - 46) ** 2 + (blue - 46) ** 2,
+                40 ** 2,
+            )
+        with tempfile.TemporaryDirectory() as directory:
+            geojson = Path(directory) / "output.geojson"
+            kml = Path(directory) / "output.kml"
+            write_geojson(features, geojson, configured)
+            write_kml([], features, kml, configured)
+            collection = json.loads(geojson.read_text(encoding="utf-8"))
+            root = ET.parse(kml).getroot()
+        ns = {"kml": "http://www.opengis.net/kml/2.2"}
+        description = root.find(".//kml:Document/kml:description", ns).text
+        self.assertTrue(description.startswith("Waypoint type colors:\n"))
+        for waypoint_type, rgb in colors.items():
+            self.assertIn(f"{waypoint_type or '(untyped)'}: #{rgb}", description)
+        placemarks = root.findall(".//kml:Placemark", ns)
+        styles = {
+            style.attrib["id"]: style.find("kml:PolyStyle/kml:color", ns).text
+            for style in root.findall(".//kml:Style[kml:PolyStyle]", ns)
+        }
+        for waypoint_type, feature, placemark in zip(
+            types, collection["features"], placemarks
+        ):
+            rgb = colors[waypoint_type]
+            self.assertEqual(feature["properties"]["fill"], f"#{rgb}")
+            self.assertEqual(
+                placemark.find(
+                    "kml:ExtendedData/kml:Data[@name='waypoint_type']/kml:value",
+                    ns,
+                ).text or "",
+                waypoint_type,
+            )
+            style_id = placemark.find("kml:styleUrl", ns).text[1:]
+            self.assertEqual(styles[style_id], f"55{rgb[4:6]}{rgb[2:4]}{rgb[:2]}")

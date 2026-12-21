@@ -4,6 +4,7 @@ from __future__ import annotations
 
 # built-in imports
 import csv
+import io
 import json
 import math
 import os
@@ -264,7 +265,19 @@ def load_waypoints(input_path: Path = INPUT_FILE) -> list[WaypointInput]:
             "data/waypoints.example.csv to data/waypoints.csv and edit it."
         )
 
-    with input_path.open(encoding="utf-8-sig", newline="") as input_file:
+    data = input_path.read_bytes()
+    try:
+        content = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        try:
+            content = data.decode("cp1252")
+        except UnicodeDecodeError as error:
+            raise ValueError(
+                f"Unable to decode input file {input_path}; "
+                "save it as UTF-8 or Windows-1252."
+            ) from error
+
+    with io.StringIO(content, newline="") as input_file:
         reader = csv.DictReader(input_file)
         if not reader.fieldnames:
             raise ValueError(f"Input file has no header: {input_path}")

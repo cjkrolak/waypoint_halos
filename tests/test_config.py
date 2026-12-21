@@ -139,7 +139,10 @@ class ConfigurationTests(unittest.TestCase):
             finally:
                 os.chdir(original_directory)
 
-        load.assert_called_once_with(Path("local.csv"), debug=False)
+        load.assert_called_once_with(
+            Path("local.csv"), debug=False,
+            include_types=frozenset(), exclude_types=frozenset(),
+        )
         self.assertEqual(
             resolve.call_args_list[0].args, (inputs[0], "google", "file-google")
         )
@@ -167,6 +170,59 @@ class ConfigurationTests(unittest.TestCase):
         for value in ("", "sometimes"):
             with self.assertRaisesRegex(ValueError, "DEBUG"):
                 main._get_debug({"DEBUG": value})
+
+    def test_type_filter_settings(self) -> None:
+        """Type lists preserve case, trim whitespace, and reject empty entries."""
+        self.assertEqual(main._get_type_filter({}, "WAYPOINT_TYPES_INCLUDE"), set())
+        self.assertEqual(
+            main._get_type_filter(
+                {"WAYPOINT_TYPES_INCLUDE": " park, School,park "},
+                "WAYPOINT_TYPES_INCLUDE",
+            ),
+            {"park", "School"},
+        )
+        for value in ("", " ", "park,", ",park", "park, ,school"):
+            with self.subTest(value=value), self.assertRaisesRegex(
+                ValueError, "WAYPOINT_TYPES_INCLUDE"
+            ):
+                main._get_type_filter(
+                    {"WAYPOINT_TYPES_INCLUDE": value}, "WAYPOINT_TYPES_INCLUDE"
+                )
+
+    def test_main_filters_before_requesting_providers(self) -> None:
+        """INI filters are applied before determining API keys and requests."""
+        with tempfile.TemporaryDirectory() as directory:
+            original_directory = Path.cwd()
+            try:
+                os.chdir(directory)
+                Path("config.ini").write_text(
+                    "[waypoint_halos.configuration]\n"
+                    "INPUT_FILE = local.csv\n"
+                    "GOOGLE_MAPS_API_KEY = file-google\n"
+                    "WAYPOINT_TYPES_INCLUDE = park, school\n"
+                    "WAYPOINT_TYPES_EXCLUDE = school\n",
+                    encoding="utf-8",
+                )
+                Path("local.csv").write_text(
+                    "label,physical_address,latitude,longitude,"
+                    "distance_seconds,distance_miles,waypoint_type\n"
+                    "Park,,45,-93,120,,park\n"
+                    "School,,46,-94,,2,school\n",
+                    encoding="utf-8",
+                )
+                with (
+                    patch.dict(os.environ, {"WAYPOINT_TYPES_INCLUDE": "school"},
+                               clear=True),
+                    patch("src.main.fetch_isochrone",
+                          return_value=square_geometry()) as fetch,
+                    redirect_stdout(io.StringIO()),
+                ):
+                    main.main()
+                self.assertEqual(fetch.call_count, 1)
+                self.assertEqual(fetch.call_args.args[0].label, "Park")
+                self.assertTrue(Path("output/isochrones.geojson").is_file())
+            finally:
+                os.chdir(original_directory)
 
     def test_main_debug_traces_rows_and_processing(self) -> None:
         """INI debug traces each row and request without exposing API keys."""

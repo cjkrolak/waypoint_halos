@@ -39,6 +39,8 @@ def _load_config(
         "INPUT_FILE",
         "OUTPUT_DIR",
         "DEBUG",
+        "WAYPOINT_TYPES_INCLUDE",
+        "WAYPOINT_TYPES_EXCLUDE",
     }
     for name, value in parser.items("waypoint_halos.configuration"):
         if name not in allowed:
@@ -73,6 +75,16 @@ def _get_debug(settings: dict[str, str]) -> bool:
     if value not in configparser.ConfigParser.BOOLEAN_STATES:
         raise ValueError("DEBUG must be a boolean (true/false, yes/no, on/off, 1/0)")
     return configparser.ConfigParser.BOOLEAN_STATES[value]
+
+
+def _get_type_filter(settings: dict[str, str], name: str) -> frozenset[str]:
+    """Read an optional comma-separated set of waypoint types."""
+    if name not in settings:
+        return frozenset()
+    types = [item.strip() for item in settings[name].split(",")]
+    if any(not item for item in types):
+        raise ValueError(f"{name} must contain a comma-separated list of types")
+    return frozenset(types)
 
 
 def _get_api_key(provider: Provider, environment: dict[str, str]) -> str:

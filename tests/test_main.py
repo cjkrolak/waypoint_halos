@@ -99,6 +99,51 @@ class IsochroneTests(unittest.TestCase):
 
         self.assertEqual(len(waypoints), 2)
 
+    def test_load_waypoints_filters_types(self) -> None:
+        """Type filters select trimmed, case-sensitive values; exclusion wins."""
+        content = (
+            "label,physical_address,latitude,longitude,"
+            "distance_seconds,distance_miles,waypoint_type\n"
+            "First,,45,-93,120,, park \n"
+            "Second,,46,-94,120,,school\n"
+            "Third,,47,-95,120,,Park\n"
+            "Untyped,,48,-96,120,,\n"
+        )
+        cases = [
+            (frozenset(), frozenset(), ["First", "Second", "Third", "Untyped"]),
+            (frozenset({"park", "school"}), frozenset(), ["First", "Second"]),
+            (frozenset(), frozenset({"park"}), ["Second", "Third", "Untyped"]),
+            (frozenset({"park", "school"}), frozenset({"park"}), ["Second"]),
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "waypoints.csv"
+            path.write_text(content, encoding="utf-8")
+            for included, excluded, expected in cases:
+                with self.subTest(included=included, excluded=excluded):
+                    waypoints = main.load_waypoints(
+                        path, include_types=included, exclude_types=excluded
+                    )
+                    self.assertEqual([item.label for item in waypoints], expected)
+            self.assertEqual(main.load_waypoints(path)[0].waypoint_type, "park")
+            with self.assertRaisesRegex(ValueError, "No waypoint rows match"):
+                main.load_waypoints(path, include_types=frozenset({"missing"}))
+
+    def test_type_filter_skips_unselected_rows_before_validation(self) -> None:
+        """Excluded rows do not prevent processing valid selected rows."""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "waypoints.csv"
+            path.write_text(
+                "label,physical_address,latitude,longitude,"
+                "distance_seconds,distance_miles,waypoint_type\n"
+                "Invalid,,,,,,skip\n"
+                "Valid,,45,-93,120,,keep\n",
+                encoding="utf-8",
+            )
+            waypoints = main.load_waypoints(path, exclude_types=frozenset({"skip"}))
+            self.assertEqual([waypoint.label for waypoint in waypoints], ["Valid"])
+            with self.assertRaisesRegex(ValueError, "either physical_address"):
+                main.load_waypoints(path)
+
     def test_load_waypoints_rejects_missing_or_ambiguous_values(self) -> None:
         """Rows must contain exactly one location and one range value."""
         cases = [

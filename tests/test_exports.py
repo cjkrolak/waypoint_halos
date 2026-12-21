@@ -142,6 +142,7 @@ class ExportTests(unittest.TestCase):
             root = ET.parse(kml).getroot()
         ns = {"kml": "http://www.opengis.net/kml/2.2"}
         description = root.find(".//kml:Document/kml:description", ns).text
+        self.assertTrue(description.startswith("Waypoint type colors:\n"))
         for waypoint_type, rgb in colors.items():
             self.assertIn(f"{waypoint_type or '(untyped)'}: #{rgb}", description)
         placemarks = root.findall(".//kml:Placemark", ns)

@@ -92,6 +92,7 @@ working directory unless absolute.
 | `DEBUG` | `false` | Print input rows and waypoint processing details. |
 | `WAYPOINT_TYPES_INCLUDE` | None | Comma-separated types to include. |
 | `WAYPOINT_TYPES_EXCLUDE` | None | Comma-separated types to exclude. |
+| `WAYPOINT_TYPE_COLORS` | None | JSON object mapping types to RGB colors. |
 
 By default all waypoint types, including untyped rows, are included. Set either
 filter or both to select rows before validation and API requests. Type matching
@@ -100,6 +101,21 @@ are set, a row must match the include list and must not match the exclude list;
 exclusion takes precedence. Untyped rows do not match either list. Omit a
 setting to disable that filter; empty settings or empty list entries are
 invalid. An error is reported if no rows match.
+
+Set specific halo colors using a JSON object on one line, for example:
+
+```ini
+WAYPOINT_TYPE_COLORS = {"access": "#ff0000", "office": "#0066ff", "": "#ffaa00"}
+```
+
+Type names match the CSV exactly, including case; `""` selects untyped rows.
+Choose any six-digit hexadecimal RGB color from `#000000` through `#ffffff`,
+for example red `#ff0000`, green `#00aa00`, blue `#0066ff`, purple `#800080`,
+or orange `#ffaa00`. Color names and three-digit codes are not accepted.
+Invalid mappings are errors. Types without a configured color are assigned
+automatically, taking configured colors into account; explicitly configured
+colors are not changed, even if they are similar or identical. With many types,
+some colors necessarily become similar.
 
 Set `DEBUG = true` in the INI file to trace each CSV row as it is read,
 validated, resolved, and sent for an isochrone. Boolean values `true`/`false`,
@@ -153,6 +169,15 @@ Results are written to `OUTPUT_DIR` (`output/` by default):
   the selected rows, so they may change when the set of types changes. GeoJSON
   includes the type and Simple Style color properties; styling depends on the
   viewer. KML contains the corresponding polygon styles.
+
+The KML document description lists the type-to-color legend. To display a
+legend in Google My Maps, import the KML into a layer, click the layer's
+**Style** control, and under **Group places by** choose the `waypoint_type`
+data column. My Maps displays categories in the layer sidebar; pins, combined
+coverage, and untyped halos have no type value. Grouping may replace imported
+colors: use the style control for each category to set it to the desired
+color. My Maps does not automatically show the KML document description as a
+map legend.
 
 Waypoint labels include their driving limit, such as `Waypoint 1 (120 seconds
 drive)` or `Waypoint 2 (3 mile drive)`. GeoJSON halo `name` and `waypoint`

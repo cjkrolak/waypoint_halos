@@ -190,7 +190,7 @@ def write_kml(
     pin_style = (
         '<Style id="pinStyle"><IconStyle><scale>1.1</scale></IconStyle></Style>'
     )
-    legend = "\n".join(
+    legend = "Waypoint type colors:\n" + "\n".join(
         f"{waypoint_type or '(untyped)'}: #{rgb}"
         for waypoint_type, rgb in colors.items()
     )
@@ -225,7 +225,7 @@ def write_kml(
         '<kml xmlns="http://www.opengis.net/kml/2.2">\n'
         "<Document>\n"
         "<name>Waypoint Isochrones</name>\n"
-        f"<description>{escape('Waypoint type colors:\\n' + legend)}</description>\n"
+        f"<description>{escape(legend)}</description>\n"
         f"{''.join(halo_styles)}\n{union_style}\n{pin_style}\n"
         + "\n".join(placemarks)
         + "\n</Document>\n</kml>\n"

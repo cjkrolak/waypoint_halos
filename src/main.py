@@ -743,7 +743,7 @@ def main() -> None:
     ]
     features = build_features(waypoints, api_keys)
 
-    output_dir.mkdir(exist_ok=True)
+    output_dir.mkdir(parents=True, exist_ok=True)
     write_geojson(features, output_dir / "isochrones.geojson")
     write_kml(waypoints, features, output_dir / "isochrones.kml")
     print(f"Wrote {len(features)} features to {output_dir.resolve()}")

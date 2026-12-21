@@ -53,8 +53,34 @@ when the input contains any distance-based rows.
 
 ## Configure and run
 
-Google is the default provider for time-based rows. Set its key in the
-environment and run from the project root:
+Copy [`config.example.ini`](config.example.ini) to `config.ini` in the project
+root. Uncomment and edit the settings you want to use, for example:
+
+```ini
+[waypoint_halos]
+ISOCHRONE_PROVIDER = ors
+ORS_API_KEY = your-ors-api-key
+INPUT_FILE = data/waypoints.csv
+OUTPUT_DIR = output
+```
+
+`config.ini` is optional and ignored by Git because it can contain API keys.
+Never commit API keys or `data/waypoints.csv`. Each uncommented INI setting
+takes precedence over the environment variable of the same name; omitted
+settings fall back to the environment, then to the defaults below. Empty INI
+values do not fall back and are invalid. Paths are relative to the current
+working directory unless absolute.
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `ISOCHRONE_PROVIDER` | `google` | Provider for time-based rows. |
+| `GOOGLE_MAPS_API_KEY` | None | Google API key, when needed. |
+| `ORS_API_KEY` | None | ORS API key, when needed. |
+| `INPUT_FILE` | `data/waypoints.csv` | Waypoint CSV path. |
+| `OUTPUT_DIR` | `output` | Directory for generated files. |
+
+Alternatively, omit `config.ini` and set environment variables. For example,
+Google is the default provider for time-based rows:
 
 ```powershell
 $env:GOOGLE_MAPS_API_KEY = "your-google-api-key"
@@ -72,10 +98,9 @@ python -m src.main
 The provider setting must be `google` or `ors`; it also selects which provider
 geocodes address rows. If distance-based rows are present, set
 `ORS_API_KEY` regardless of `ISOCHRONE_PROVIDER`. A mixed input file using
-Google for time ranges and ORS for distance ranges needs both API keys. Never
-commit API keys or `data/waypoints.csv`.
+Google for time ranges and ORS for distance ranges needs both API keys.
 
-Results are written to `output/`:
+Results are written to `OUTPUT_DIR` (`output/` by default):
 
 - `isochrones.geojson` — a FeatureCollection containing each waypoint polygon
   and a combined-coverage polygon.

@@ -1,4 +1,7 @@
 # Waypoint input can contain private addresses and is user-specific.
 /data/waypoints.csv
 
+# Local configuration can contain API keys.
+/config.ini
+
 __pycache__/

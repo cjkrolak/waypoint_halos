@@ -399,10 +399,19 @@ class ConfigurationTests(unittest.TestCase):
 
         self.assertEqual(settings, {"ORS_API_KEY": "env-key"})
         self.assertEqual(main._get_provider(settings), "google")
-        self.assertEqual(main._get_path(settings, "INPUT_FILE", main.INPUT_FILE),
-                         main.INPUT_FILE)
-        self.assertEqual(main._get_path(settings, "OUTPUT_DIR", Path("output")),
-                         Path("output"))
+        self.assertEqual(
+            main._get_path(settings, "INPUT_FILE", main.INPUT_FILE), main.INPUT_FILE
+        )
+        self.assertEqual(
+            main._get_path(settings, "OUTPUT_DIR", Path("output")), Path("output")
+        )
+
+    def test_example_ini_preserves_environment(self) -> None:
+        """The checked-in template does not mask environment settings."""
+        path = Path(__file__).resolve().parents[1] / "config.example.ini"
+        environment = {"ISOCHRONE_PROVIDER": "ors", "ORS_API_KEY": "env-key"}
+
+        self.assertEqual(main._load_config(environment, path), environment)
 
     def test_ini_overrides_environment_per_setting(self) -> None:
         """Only settings present in the INI override environment variables."""
@@ -427,10 +436,13 @@ class ConfigurationTests(unittest.TestCase):
         self.assertEqual(main._get_provider(settings), "ors")
         self.assertEqual(main._get_api_key("ors", settings), "file%key")
         self.assertEqual(main._get_api_key("google", settings), "google-env-key")
-        self.assertEqual(main._get_path(settings, "INPUT_FILE", main.INPUT_FILE),
-                         Path("local.csv"))
-        self.assertEqual(main._get_path(settings, "OUTPUT_DIR", Path("output")),
-                         Path("env-output"))
+        self.assertEqual(
+            main._get_path(settings, "INPUT_FILE", main.INPUT_FILE), Path("local.csv")
+        )
+        self.assertEqual(
+            main._get_path(settings, "OUTPUT_DIR", Path("output")),
+            Path("env-output"),
+        )
         self.assertEqual(environment["ORS_API_KEY"], "env-key")
 
     def test_invalid_ini_settings_do_not_fall_back(self) -> None:
@@ -474,7 +486,7 @@ class ConfigurationTests(unittest.TestCase):
                 Path("config.ini").write_text(
                     "[waypoint_halos]\n"
                     "INPUT_FILE = local.csv\n"
-                    "OUTPUT_DIR = results\n"
+                    "OUTPUT_DIR = nested/results\n"
                     "GOOGLE_MAPS_API_KEY = file-google\n",
                     encoding="utf-8",
                 )
@@ -494,16 +506,22 @@ class ConfigurationTests(unittest.TestCase):
                 os.chdir(original_directory)
 
         load.assert_called_once_with(Path("local.csv"))
-        self.assertEqual(resolve.call_args_list[0].args, (inputs[0], "google",
-                                                         "file-google"))
-        self.assertEqual(resolve.call_args_list[1].args, (inputs[1], "ors",
-                                                         "env-ors"))
-        self.assertEqual(build.call_args.args[1], {
-            "google": "file-google",
-            "ors": "env-ors",
-        })
-        self.assertEqual(geojson.call_args.args[1], Path("results/isochrones.geojson"))
-        self.assertEqual(kml.call_args.args[2], Path("results/isochrones.kml"))
+        self.assertEqual(
+            resolve.call_args_list[0].args, (inputs[0], "google", "file-google")
+        )
+        self.assertEqual(
+            resolve.call_args_list[1].args, (inputs[1], "ors", "env-ors")
+        )
+        self.assertEqual(
+            build.call_args.args[1],
+            {"google": "file-google", "ors": "env-ors"},
+        )
+        self.assertEqual(
+            geojson.call_args.args[1], Path("nested/results/isochrones.geojson")
+        )
+        self.assertEqual(
+            kml.call_args.args[2], Path("nested/results/isochrones.kml")
+        )
 
 
 if __name__ == "__main__":

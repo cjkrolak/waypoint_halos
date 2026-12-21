@@ -195,6 +195,42 @@ class IsochroneTests(unittest.TestCase):
         self.assertEqual(coordinates, (37.4, -122.1))
         self.assertEqual(get.call_args.kwargs["params"]["address"], "100 Main St")
 
+    def test_google_geocoding_reports_error_details_without_api_key(self) -> None:
+        """Google's failure details are included without exposing the API key."""
+        response = Mock()
+        response.json.return_value = {
+            "status": "REQUEST_DENIED",
+            "error_message": "Enable the Geocoding API for key google-key.",
+            "results": [],
+        }
+        with patch("src.main.requests.get", return_value=response):
+            with self.assertRaises(ValueError) as error:
+                main.fetch_google_geocode("100 Main St", "google-key", "Test")
+
+        message = str(error.exception)
+        self.assertIn("Test: REQUEST_DENIED", message)
+        self.assertIn("Enable the Geocoding API for key [REDACTED].", message)
+        self.assertNotIn("google-key", message)
+
+    def test_google_geocoding_handles_missing_error_details(self) -> None:
+        """Failures without a usable error message retain their status."""
+        for detail in (None, "", "  ", {"unexpected": "value"}):
+            with self.subTest(detail=detail):
+                response = Mock()
+                response.json.return_value = {
+                    "status": "ZERO_RESULTS",
+                    "error_message": detail,
+                    "results": [],
+                }
+                with patch("src.main.requests.get", return_value=response):
+                    with self.assertRaises(ValueError) as error:
+                        main.fetch_google_geocode("100 Main St", "key", "Test")
+
+                self.assertEqual(
+                    str(error.exception),
+                    "Google geocoding failed for Test: ZERO_RESULTS",
+                )
+
     def test_ors_geocoding_converts_coordinate_order(self) -> None:
         """ORS GeoJSON coordinates are converted from lon/lat to lat/lon."""
         response = Mock()

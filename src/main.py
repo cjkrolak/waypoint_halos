@@ -312,7 +312,13 @@ def fetch_google_geocode(
     results = data.get("results")
     if data.get("status") != "OK" or not isinstance(results, list) or not results:
         status = data.get("status", "unknown response")
-        raise ValueError(f"Google geocoding failed for {waypoint_label}: {status}")
+        message = f"Google geocoding failed for {waypoint_label}: {status}"
+        detail = data.get("error_message")
+        if isinstance(detail, str) and detail.strip():
+            if api_key:
+                detail = detail.replace(api_key, "[REDACTED]")
+            message += f" — {detail}"
+        raise ValueError(message)
     location = results[0].get("geometry", {}).get("location", {})
     return _validate_coordinates(
         location.get("lat"),

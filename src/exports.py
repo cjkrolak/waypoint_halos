@@ -94,7 +94,7 @@ def write_geojson(
             properties = {
                 **properties,
                 "fill": color,
-                "fill-opacity": 1 / 3,
+                "fill-opacity": 0.65,
                 "stroke": color,
                 "stroke-opacity": 1,
                 "stroke-width": 2,
@@ -178,7 +178,7 @@ def write_kml(
         halo_styles.append(
             f'<Style id="{style_ids[waypoint_type]}">'
             f"<LineStyle><color>ff{bgr}</color><width>2</width></LineStyle>"
-            f"<PolyStyle><color>55{bgr}</color><fill>1</fill>"
+            f"<PolyStyle><color>a6{bgr}</color><fill>1</fill>"
             "<outline>1</outline></PolyStyle></Style>"
         )
     union_style = (

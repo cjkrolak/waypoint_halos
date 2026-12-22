@@ -93,7 +93,9 @@ class ExportTests(unittest.TestCase):
         for color, placemark in zip(colors, placemarks):
             style_id = placemark.find("kml:styleUrl", ns).text.removeprefix("#")
             rgb = color.removeprefix("#")
-            self.assertEqual(styles[style_id], f"55{rgb[4:6]}{rgb[2:4]}{rgb[0:2]}")
+            self.assertEqual(styles[style_id], f"a6{rgb[4:6]}{rgb[2:4]}{rgb[0:2]}")
+        for halo in halos:
+            self.assertEqual(halo["properties"]["fill-opacity"], 0.65)
         self.assertEqual(placemarks[-1].find("kml:styleUrl", ns).text, "#unionStyle")
 
     def test_untyped_and_many_types_get_distinct_colors(self) -> None:
@@ -163,4 +165,4 @@ class ExportTests(unittest.TestCase):
                 waypoint_type,
             )
             style_id = placemark.find("kml:styleUrl", ns).text[1:]
-            self.assertEqual(styles[style_id], f"55{rgb[4:6]}{rgb[2:4]}{rgb[:2]}")
+            self.assertEqual(styles[style_id], f"a6{rgb[4:6]}{rgb[2:4]}{rgb[:2]}")

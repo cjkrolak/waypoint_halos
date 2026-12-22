@@ -4,4 +4,8 @@
 # Local configuration can contain API keys.
 /config.ini
 
+# Generated exports can contain private waypoint locations.
+/output/isochrones.geojson
+/output/isochrones.kml
+
 __pycache__/

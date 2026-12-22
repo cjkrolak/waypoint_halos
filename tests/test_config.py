@@ -235,7 +235,7 @@ class ConfigurationTests(unittest.TestCase):
                 ):
                     main.main()
                 self.assertIn('#123456', Path("output/isochrones.geojson").read_text())
-                self.assertIn("55563412", Path("output/isochrones.kml").read_text())
+                self.assertIn("a6563412", Path("output/isochrones.kml").read_text())
             finally:
                 os.chdir(original_directory)
 

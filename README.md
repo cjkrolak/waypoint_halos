@@ -256,3 +256,8 @@ keys or network access:
 ```powershell
 python -m unittest discover -s tests -v
 ```
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development and pull request
+guidance, and [SECURITY.md](SECURITY.md) for reporting vulnerabilities.

@@ -139,9 +139,10 @@ python -m src.main
 ```
 
 The provider setting must be `google` or `ors`; it also selects which provider
-geocodes address rows. If distance-based rows are present, set
-`ORS_API_KEY` regardless of `ISOCHRONE_PROVIDER`. A mixed input file using
-Google for time ranges and ORS for distance ranges needs both API keys.
+geocodes time-based address rows. Distance-based rows use ORS for both
+geocoding and isochrones, so set `ORS_API_KEY` for these rows regardless of
+`ISOCHRONE_PROVIDER`. A mixed input file using Google for time ranges and ORS
+for distance ranges needs both API keys.
 
 If Google geocoding returns `REQUEST_DENIED`, check the error details printed
 with the status. Confirm that the Geocoding API is enabled for the key's
@@ -184,6 +185,65 @@ Waypoint labels include their driving limit, such as `Waypoint 1 (120 seconds
 drive)` or `Waypoint 2 (3 mile drive)`. GeoJSON halo `name` and `waypoint`
 properties and KML pin and halo names use these labels; combined coverage
 retains its own name.
+
+## Set up providers and plot results
+
+### Google
+
+1. Sign in with a Google account and open the
+   [Google Cloud console](https://console.cloud.google.com/). Use the project
+   selector to create and select a project.
+2. In **Billing**, create or select a billing account and link it to the
+   project. Review Google's pricing and quotas before making requests.
+3. In **APIs & Services > Library**, enable **Isochrones API** and
+   **Geocoding API** for the project. Geocoding is needed for address-based
+   Google rows; coordinate-only Google rows do not need it.
+4. In **APIs & Services > Credentials**, create an API key. Restrict it to
+   the APIs needed above and use application restrictions compatible with
+   requests from this script. Set `GOOGLE_MAPS_API_KEY` as described in
+   [Configure and run](#configure-and-run). Keep the key private.
+
+See the [Google Maps Platform setup guide](https://developers.google.com/maps/get-started/)
+and [Isochrones API setup](https://developers.google.com/maps/documentation/isochrones/get-api-key)
+for details. Before generating or plotting results, review Google's
+[Isochrones](https://developers.google.com/maps/documentation/isochrones/policies)
+and [Geocoding](https://developers.google.com/maps/documentation/geocoding/policies)
+policies, including restrictions on storage, display, and attribution.
+
+### openrouteservice (ORS)
+
+1. Sign up for a [HeiGIT account](https://account.heigit.org/signup) and
+   activate it using the confirmation email.
+2. Sign in to the account dashboard and copy the provided key from the
+   **API Key** tab. Review the service's usage limits and pricing.
+3. Set `ORS_API_KEY` to the key and set `ISOCHRONE_PROVIDER = ors` for
+   time-based rows, as shown in [Configure and run](#configure-and-run).
+   ORS also handles all distance-based rows; address rows require ORS
+   geocoding in addition to its isochrones service. No Google Cloud project
+   or billing account is needed when using only ORS.
+
+See the [HeiGIT API page](https://api.heigit.org/) for account and API
+information, including applicable terms and attribution requirements.
+
+### Plot the exported map
+
+After running `python -m src.main`, use the same plotting steps for output
+from either provider:
+
+1. Sign in to [Google My Maps](https://www.google.com/mymaps) and select
+   **Create a new map**.
+2. In the new map, select **Import** in the default layer (or add a layer
+   first), then select the generated `output/isochrones.kml` file. If you
+   changed `OUTPUT_DIR`, select `isochrones.kml` from that directory instead.
+3. The layer displays waypoint pins, halo polygons, and combined coverage.
+   Adjust the map view and layer styling as needed; see the legend instructions
+   above for grouping by waypoint type.
+
+My Maps limits unzipped KML files to 5 MB; see its
+[import instructions](https://support.google.com/mymaps/answer/3024836?hl=en)
+for current limits. You can also open the KML in Google Earth or use
+`isochrones.geojson` in a compatible GeoJSON viewer. The output may contain
+private locations, so review map sharing settings before sharing it.
 
 ## Tests
 

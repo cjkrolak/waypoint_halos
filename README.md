@@ -205,22 +205,25 @@ retains its own name.
 
 See the [Google Maps Platform setup guide](https://developers.google.com/maps/get-started/)
 and [Isochrones API setup](https://developers.google.com/maps/documentation/isochrones/get-api-key)
-for details.
+for details. Before generating or plotting results, review Google's
+[Isochrones](https://developers.google.com/maps/documentation/isochrones/policies)
+and [Geocoding](https://developers.google.com/maps/documentation/geocoding/policies)
+policies, including restrictions on storage, display, and attribution.
 
 ### openrouteservice (ORS)
 
-1. Sign up for an account at [openrouteservice](https://openrouteservice.org/)
-   and activate it using the confirmation email.
-2. Sign in to the dashboard and create an API token. Select the appropriate
-   token type and review the service's usage limits and pricing.
-3. Set `ORS_API_KEY` to the token and set `ISOCHRONE_PROVIDER = ors` for
+1. Sign up for a [HeiGIT account](https://account.heigit.org/signup) and
+   activate it using the confirmation email.
+2. Sign in to the account dashboard and copy the provided key from the
+   **API Key** tab. Review the service's usage limits and pricing.
+3. Set `ORS_API_KEY` to the key and set `ISOCHRONE_PROVIDER = ors` for
    time-based rows, as shown in [Configure and run](#configure-and-run).
    ORS also handles all distance-based rows; address rows require ORS
    geocoding in addition to its isochrones service. No Google Cloud project
    or billing account is needed when using only ORS.
 
-See the [ORS getting started guide](https://giscience.github.io/openrouteservice/getting-started)
-for API and account information.
+See the [HeiGIT API page](https://api.heigit.org/) for account and API
+information, including applicable terms and attribution requirements.
 
 ### Plot the exported map
 

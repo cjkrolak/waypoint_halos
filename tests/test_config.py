@@ -49,7 +49,7 @@ class ConfigurationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "config.ini"
             path.write_text(
-                "[waypoint_halos.configuration]\n"
+                "[waypoint_isochrones.configuration]\n"
                 "isochrone_provider = ors\n"
                 "ors_api_key = file%key\n"
                 "input_file = local.csv\n",
@@ -76,17 +76,34 @@ class ConfigurationTests(unittest.TestCase):
         )
         self.assertEqual(environment["ORS_API_KEY"], "env-key")
 
+    def test_ini_requires_only_the_renamed_section(self) -> None:
+        """Missing or extra sections report the required configuration name."""
+        for content in (
+            "[wrong]\n",
+            "[waypoint_isochrones.configuration]\n[extra]\n",
+        ):
+            with (
+                self.subTest(content=content),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                path = Path(directory) / "config.ini"
+                path.write_text(content, encoding="utf-8")
+                with self.assertRaisesRegex(
+                    ValueError, r"\[waypoint_isochrones\.configuration\]"
+                ):
+                    main._load_config({}, path)
+
     def test_invalid_ini_settings_do_not_fall_back(self) -> None:
         """Invalid or empty INI values are reported rather than ignored."""
         cases = [
             (
-                "[waypoint_halos.configuration]\nISOCHRONE_PROVIDER = invalid\n",
+                "[waypoint_isochrones.configuration]\nISOCHRONE_PROVIDER = invalid\n",
                 "provider",
             ),
-            ("[waypoint_halos.configuration]\nORS_API_KEY = \n", "key"),
-            ("[waypoint_halos.configuration]\nINPUT_FILE = \n", "path"),
-            ("[waypoint_halos.configuration]\nOUTPUT_DIR = \n", "output"),
-            ("[waypoint_halos.configuration]\nTYPO = value\n", "unknown"),
+            ("[waypoint_isochrones.configuration]\nORS_API_KEY = \n", "key"),
+            ("[waypoint_isochrones.configuration]\nINPUT_FILE = \n", "path"),
+            ("[waypoint_isochrones.configuration]\nOUTPUT_DIR = \n", "output"),
+            ("[waypoint_isochrones.configuration]\nTYPO = value\n", "unknown"),
             ("[wrong]\nkey = value\n", "section"),
             ("not an ini file\n", "syntax"),
         ]
@@ -118,7 +135,7 @@ class ConfigurationTests(unittest.TestCase):
             try:
                 os.chdir(directory)
                 Path("config.ini").write_text(
-                    "[waypoint_halos.configuration]\n"
+                    "[waypoint_isochrones.configuration]\n"
                     "INPUT_FILE = local.csv\n"
                     "OUTPUT_DIR = nested/results\n"
                     "GOOGLE_MAPS_API_KEY = file-google\n",
@@ -216,7 +233,7 @@ class ConfigurationTests(unittest.TestCase):
             try:
                 os.chdir(directory)
                 Path("config.ini").write_text(
-                    "[waypoint_halos.configuration]\n"
+                    "[waypoint_isochrones.configuration]\n"
                     'WAYPOINT_TYPE_COLORS = {"park": "#123456"}\n'
                     "GOOGLE_MAPS_API_KEY = test-key\n"
                     "INPUT_FILE = local.csv\n",
@@ -246,7 +263,7 @@ class ConfigurationTests(unittest.TestCase):
             try:
                 os.chdir(directory)
                 Path("config.ini").write_text(
-                    "[waypoint_halos.configuration]\n"
+                    "[waypoint_isochrones.configuration]\n"
                     "INPUT_FILE = local.csv\n"
                     "GOOGLE_MAPS_API_KEY = file-google\n"
                     "WAYPOINT_TYPES_INCLUDE = park, school\n"
@@ -281,7 +298,7 @@ class ConfigurationTests(unittest.TestCase):
             try:
                 os.chdir(directory)
                 Path("config.ini").write_text(
-                    "[waypoint_halos.configuration]\n"
+                    "[waypoint_isochrones.configuration]\n"
                     "DEBUG = yes\n"
                     "INPUT_FILE = local.csv\n"
                     "GOOGLE_MAPS_API_KEY = private-key\n",

@@ -30,9 +30,9 @@ def _load_config(
     except FileNotFoundError:
         return settings
 
-    if parser.sections() != ["waypoint_halos.configuration"]:
+    if parser.sections() != ["waypoint_isochrones.configuration"]:
         raise ValueError(
-            f"{config_path} must contain a [waypoint_halos.configuration] section"
+            f"{config_path} must contain a [waypoint_isochrones.configuration] section"
         )
     allowed = {
         "ISOCHRONE_PROVIDER",
@@ -45,7 +45,7 @@ def _load_config(
         "WAYPOINT_TYPES_EXCLUDE",
         "WAYPOINT_TYPE_COLORS",
     }
-    for name, value in parser.items("waypoint_halos.configuration"):
+    for name, value in parser.items("waypoint_isochrones.configuration"):
         if name not in allowed:
             raise ValueError(f"Unknown configuration setting: {name}")
         settings[name] = value

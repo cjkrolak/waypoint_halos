@@ -1,4 +1,4 @@
-# Waypoint Halos Project Guidance
+# Waypoint Isochrones Project Guidance
 
 ## Project Overview
 

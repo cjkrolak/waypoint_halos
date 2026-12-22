@@ -1,4 +1,4 @@
-"""Waypoint Halos test package."""
+"""Waypoint Isochrones test package."""
 
 # built-in imports
 

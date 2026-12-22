@@ -256,3 +256,11 @@ keys or network access:
 ```powershell
 python -m unittest discover -s tests -v
 ```
+
+YAML files are checked on pushes and pull requests using the shared
+`yamllint` and `yamlfix` workflows. Formatting is check-only unless the
+optional `YAML_FORMATTER_TOKEN` Actions secret is configured. For automatic
+fixes, use a repository-scoped token with Contents and Workflows read/write
+permissions; fork pull requests remain check-only. See the
+[shared workflow guide](https://github.com/cjkrolak/shared_workflows/blob/develop/docs/yaml-quality-checks.md)
+for setup details.

@@ -1,4 +1,4 @@
-"""Waypoint Halos application package."""
+"""Waypoint Isochrones application package."""
 
 # built-in imports
 

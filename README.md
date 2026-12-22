@@ -1,6 +1,6 @@
-# Waypoint Halos
+# Waypoint Isochrones
 
-Waypoint Halos creates driving-time or driving-distance isochrone polygons
+Waypoint Isochrones creates driving-time or driving-distance isochrone polygons
 around waypoints. It geocodes addresses when needed, requests polygons from
 Google or openrouteservice (ORS), then exports the individual halos and
 combined coverage as GeoJSON and KML.
@@ -56,11 +56,14 @@ when the input contains any distance-based rows.
 
 ## Configure and run
 
+If you already have a `config.ini`, update its section header to
+`[waypoint_isochrones.configuration]`.
+
 Copy [`config.example.ini`](config.example.ini) to `config.ini` in the project
 root. Uncomment and edit the settings you want to use, for example:
 
 ```ini
-[waypoint_halos.configuration]
+[waypoint_isochrones.configuration]
 ISOCHRONE_PROVIDER = ors
 ORS_API_KEY = your-ors-api-key
 INPUT_FILE = data/waypoints.csv
@@ -70,7 +73,7 @@ OUTPUT_DIR = output
 For Google time-based isochrones, configure its API key instead:
 
 ```ini
-[waypoint_halos.configuration]
+[waypoint_isochrones.configuration]
 ISOCHRONE_PROVIDER = google
 GOOGLE_MAPS_API_KEY = your-google-api-key
 ```

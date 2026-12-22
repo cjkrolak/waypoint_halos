@@ -261,3 +261,7 @@ python -m unittest discover -s tests -v
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development and pull request
 guidance, and [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).

@@ -168,7 +168,8 @@ Results are written to `OUTPUT_DIR` (`output/` by default):
   coverage retains its own style. Colors are assigned in sorted type order for
   the selected rows, so they may change when the set of types changes. GeoJSON
   includes the type and Simple Style color properties; styling depends on the
-  viewer. KML contains the corresponding polygon styles.
+  viewer. KML contains the corresponding polygon styles. Halo fills use 65%
+  opacity (approximately 65% in KML); combined coverage retains its own style.
 
 The KML document description lists the type-to-color legend. To display a
 legend in Google My Maps, import the KML into a layer, click the layer's

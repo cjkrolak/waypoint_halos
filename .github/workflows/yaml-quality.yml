@@ -3,9 +3,7 @@ name: YAML quality
 on:
   pull_request:
     branches: [develop]
-    paths:
-      - '**/*.yml'
-      - '**/*.yaml'
+    paths: ['**/*.yml', '**/*.yaml']
 permissions:
   contents: read
 jobs:

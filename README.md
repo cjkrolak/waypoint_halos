@@ -7,7 +7,7 @@ combined coverage as GeoJSON and KML.
 
 ## Requirements
 
-- Python 3.13
+- Python 3.13 or newer
 - A Google Maps Platform API key, ORS API key, or both, depending on the input
 - Dependencies listed in [`requirements.txt`](requirements.txt)
 
@@ -264,3 +264,13 @@ fixes, use a repository-scoped token with Contents and Workflows read/write
 permissions; fork pull requests remain check-only. See the
 [shared workflow guide](https://github.com/cjkrolak/shared_workflows/blob/develop/docs/yaml-quality-checks.md)
 for setup details.
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development and pull request
+guidance, and [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+=======

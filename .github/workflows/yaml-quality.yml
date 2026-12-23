@@ -1,12 +1,44 @@
 ---
 name: YAML quality
-on: [push, pull_request]
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - '**/*.yml'
+      - '**/*.yaml'
 permissions:
   contents: read
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      yaml: ${{ steps.changes.outputs.yaml }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Detect YAML changes
+        id: changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          files=$(git diff --name-only --no-renames --diff-filter=AM \
+            "$BASE_SHA...$HEAD_SHA" -- '*.yml' '*.yaml')
+          if [ -n "$files" ]; then
+            echo "yaml=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "yaml=false" >> "$GITHUB_OUTPUT"
+          fi
   lint:
+    needs: changes
+    if: needs.changes.outputs.yaml == 'true'
     uses: cjkrolak/shared_workflows/.github/workflows/yamllint.yml@develop
   format:
+    needs: changes
+    if: needs.changes.outputs.yaml == 'true'
     uses: cjkrolak/shared_workflows/.github/workflows/yaml-formatter.yml@develop
     secrets:
       yaml_formatter_token: ${{ secrets.YAML_FORMATTER_TOKEN }}

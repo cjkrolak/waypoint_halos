@@ -7,7 +7,7 @@ combined coverage as GeoJSON and KML.
 
 ## Requirements
 
-- Python 3.13
+- Python 3.13 or newer
 - A Google Maps Platform API key, ORS API key, or both, depending on the input
 - Dependencies listed in [`requirements.txt`](requirements.txt)
 

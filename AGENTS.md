@@ -8,7 +8,7 @@ optional combined coverage to GeoJSON and KML files.
 
 ## Python Conventions
 
-- Keep code compatible with Python 3.13.
+- Keep code compatible with Python 3.13 and newer versions.
 - Use descriptive names, type hints, and PEP 257 docstrings for functions and
   classes.
 - Keep functions focused and easy to test; extract helpers rather than adding

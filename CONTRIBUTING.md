@@ -2,7 +2,8 @@
 
 ## Get started
 
-Use Python 3.13 and install the project dependencies from the repository root:
+Use Python 3.13 or newer and install the project dependencies from the
+repository root:
 
 ```shell
 python -m pip install -r requirements.txt

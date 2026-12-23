@@ -12,7 +12,7 @@ jobs:
     outputs:
       yaml: ${{ steps.changes.outputs.yaml }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
@@ -44,7 +44,7 @@ jobs:
     if: needs.changes.outputs.yaml == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           repository: cjkrolak/shared_workflows
           ref: ${{ vars.SHARED_ACTION_BRANCH }}
@@ -59,7 +59,7 @@ jobs:
       group: yaml-formatter-${{ github.head_ref || github.ref_name }}
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           repository: cjkrolak/shared_workflows
           ref: ${{ vars.SHARED_ACTION_BRANCH }}

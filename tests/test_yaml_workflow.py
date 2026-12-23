@@ -32,6 +32,50 @@ class YamlWorkflowTests(unittest.TestCase):
             workflow.count("    if: needs.changes.outputs.yaml == 'true'\n"), 2
         )
 
+    def test_shared_actions_use_configured_branch(self) -> None:
+        """Both gated jobs check out the configured shared action branch."""
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        for job, action in (("lint", "yamllint"), ("format", "yaml-formatter")):
+            with self.subTest(job=job):
+                section = workflow.split(f"  {job}:\n", 1)[1]
+                section = re.split(r"(?m)^  \w+:\n", section, maxsplit=1)[0]
+                self.assertIn("repository: cjkrolak/shared_workflows\n", section)
+                self.assertIn("ref: ${{ vars.SHARED_ACTION_BRANCH }}\n", section)
+                self.assertIn("path: shared-workflows\n", section)
+                self.assertIn("persist-credentials: false\n", section)
+                self.assertIn(f"uses: ./shared-workflows/actions/{action}\n", section)
+        self.assertIn(
+            "yaml_formatter_token: ${{ secrets.YAML_FORMATTER_TOKEN }}", workflow
+        )
+        self.assertIn(
+            "group: yaml-formatter-${{ github.head_ref || github.ref_name }}",
+            workflow,
+        )
+        self.assertIn("cancel-in-progress: false", workflow)
+
+    def test_missing_shared_action_branch_fails(self) -> None:
+        """An unset branch is rejected rather than using a default."""
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        match = re.search(
+            r"(?m)^      - name: Validate shared action branch\n"
+            r"        if: steps.changes.outputs.yaml == 'true'\n"
+            r"        env:\n"
+            r"          SHARED_ACTION_BRANCH: \${{ vars.SHARED_ACTION_BRANCH }}\n"
+            r"        run: \|\n((?:          [^\n]*\n)+)",
+            workflow,
+        )
+        self.assertIsNotNone(match)
+        script = "\n".join(line[10:] for line in match.group(1).splitlines())
+        for branch, expected in (("", 1), ("feature/test", 0)):
+            with self.subTest(branch=branch):
+                result = subprocess.run(
+                    ["bash", "-eo", "pipefail", "-c", script],
+                    env={**os.environ, "SHARED_ACTION_BRANCH": branch},
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(result.returncode, expected)
+
     def test_detect_added_and_modified_yaml(self) -> None:
         """Git changes trigger checks only for added or modified YAML paths."""
         workflow = WORKFLOW.read_text(encoding="utf-8")

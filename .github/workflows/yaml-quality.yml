@@ -30,13 +30,41 @@ jobs:
           else
             echo "yaml=false" >> "$GITHUB_OUTPUT"
           fi
+      - name: Validate shared action branch
+        if: steps.changes.outputs.yaml == 'true'
+        env:
+          SHARED_ACTION_BRANCH: ${{ vars.SHARED_ACTION_BRANCH }}
+        run: |
+          if [ -z "$SHARED_ACTION_BRANCH" ]; then
+            echo "::error::Set the SHARED_ACTION_BRANCH repository variable"
+            exit 1
+          fi
   lint:
     needs: changes
     if: needs.changes.outputs.yaml == 'true'
-    uses: cjkrolak/shared_workflows/.github/workflows/yamllint.yml@develop
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: cjkrolak/shared_workflows
+          ref: ${{ vars.SHARED_ACTION_BRANCH }}
+          path: shared-workflows
+          persist-credentials: false
+      - uses: ./shared-workflows/actions/yamllint
   format:
     needs: changes
     if: needs.changes.outputs.yaml == 'true'
-    uses: cjkrolak/shared_workflows/.github/workflows/yaml-formatter.yml@develop
-    secrets:
-      yaml_formatter_token: ${{ secrets.YAML_FORMATTER_TOKEN }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: yaml-formatter-${{ github.head_ref || github.ref_name }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: cjkrolak/shared_workflows
+          ref: ${{ vars.SHARED_ACTION_BRANCH }}
+          path: shared-workflows
+          persist-credentials: false
+      - uses: ./shared-workflows/actions/yaml-formatter
+        with:
+          yaml_formatter_token: ${{ secrets.YAML_FORMATTER_TOKEN }}

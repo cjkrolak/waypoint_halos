@@ -257,11 +257,15 @@ keys or network access:
 python -m unittest discover -s tests -v
 ```
 
-YAML files are checked on pushes and pull requests using the shared
-`yamllint` and `yamlfix` workflows. Formatting is check-only unless the
-optional `YAML_FORMATTER_TOKEN` Actions secret is configured. For automatic
-fixes, use a repository-scoped token with Contents and Workflows read/write
-permissions; fork pull requests remain check-only. See the
+Pull requests targeting `develop` that add or modify YAML files run the shared
+`yamllint` and `yamlfix` actions across the repository. Set the
+`SHARED_ACTION_BRANCH` Actions repository variable to a ref in
+`cjkrolak/shared_workflows` containing both actions; an unset value fails the
+checks. Deletion-only YAML changes do not run these checks. Formatting is
+check-only unless the optional
+`YAML_FORMATTER_TOKEN` Actions secret is configured. For automatic fixes, use
+a repository-scoped token with Contents and Workflows read/write permissions;
+fork pull requests remain check-only. See the
 [shared workflow guide](https://github.com/cjkrolak/shared_workflows/blob/develop/docs/yaml-quality-checks.md)
 for setup details.
 

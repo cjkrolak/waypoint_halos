@@ -66,9 +66,7 @@ def _get_provider(environment: dict[str, str]) -> Provider:
     """Read and validate the provider setting from a configuration mapping."""
     provider = environment.get("ISOCHRONE_PROVIDER", "google").strip().lower()
     if provider not in ("google", "ors"):
-        raise ValueError(
-            "ISOCHRONE_PROVIDER must be either 'google' or 'ors'"
-        )
+        raise ValueError("ISOCHRONE_PROVIDER must be either 'google' or 'ors'")
     return provider
 
 

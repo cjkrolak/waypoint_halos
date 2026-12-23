@@ -57,9 +57,7 @@ def _parse_optional_float(
     try:
         result = float(value)
     except ValueError as error:
-        raise ValueError(
-            f"Invalid {field_name} on input row {row_number}"
-        ) from error
+        raise ValueError(f"Invalid {field_name} on input row {row_number}") from error
     if not math.isfinite(result):
         raise ValueError(f"Invalid {field_name} on input row {row_number}")
     return result

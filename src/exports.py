@@ -20,11 +20,13 @@ def _halo_colors(
     type_colors: dict[str, str] | None = None,
 ) -> dict[str, str]:
     """Assign a distinct RGB color to each halo type in sorted order."""
-    types = sorted({
-        feature.get("properties", {}).get("waypoint_type", "")
-        for feature in features
-        if feature.get("properties", {}).get("kind") != "union"
-    })
+    types = sorted(
+        {
+            feature.get("properties", {}).get("waypoint_type", "")
+            for feature in features
+            if feature.get("properties", {}).get("kind") != "union"
+        }
+    )
     specified = {
         waypoint_type: type_colors[waypoint_type]
         for waypoint_type in types
@@ -34,17 +36,18 @@ def _halo_colors(
         return {"": "ffaa00"}
     if specified:
         candidates = [
-            tuple(round(component * 255) for component in
-                  colorsys.hsv_to_rgb(index / 360, 0.8, 0.9))
+            tuple(
+                round(component * 255)
+                for component in colorsys.hsv_to_rgb(index / 360, 0.8, 0.9)
+            )
             for index in range(360)
         ]
         used = [
-            tuple(int(color[index:index + 2], 16) for index in (0, 2, 4))
+            tuple(int(color[index : index + 2], 16) for index in (0, 2, 4))
             for color in specified.values()
         ]
         distances = [
-            min(sum((a - b) ** 2 for a, b in zip(candidate, color))
-                for color in used)
+            min(sum((a - b) ** 2 for a, b in zip(candidate, color)) for color in used)
             for candidate in candidates
         ]
         for waypoint_type in types:
@@ -69,8 +72,7 @@ def _halo_colors(
             continue
         red, green, blue = colorsys.hsv_to_rgb(index / len(types), 0.8, 0.9)
         color = (
-            f"{round(red * 255):02x}{round(green * 255):02x}"
-            f"{round(blue * 255):02x}"
+            f"{round(red * 255):02x}{round(green * 255):02x}" f"{round(blue * 255):02x}"
         )
         while color in used_colors:
             color = f"{(int(color, 16) + 1) % 0x1000000:06x}"
@@ -150,7 +152,8 @@ def _geometry_to_kml_placemark(
     type_data = (
         '<ExtendedData><Data name="waypoint_type"><value>'
         f"{escape(waypoint_type)}</value></Data></ExtendedData>"
-        if waypoint_type is not None else ""
+        if waypoint_type is not None
+        else ""
     )
     return (
         "<Placemark>"
@@ -169,8 +172,7 @@ def write_kml(
     """Write waypoint pins and polygon features to a KML document."""
     colors = _halo_colors(features, type_colors)
     style_ids = {
-        waypoint_type: f"haloStyle{index}"
-        for index, waypoint_type in enumerate(colors)
+        waypoint_type: f"haloStyle{index}" for index, waypoint_type in enumerate(colors)
     }
     halo_styles = []
     for waypoint_type, rgb in colors.items():
@@ -187,9 +189,7 @@ def write_kml(
         "<PolyStyle><color>2222aa22</color><fill>1</fill><outline>1</outline>"
         "</PolyStyle></Style>"
     )
-    pin_style = (
-        '<Style id="pinStyle"><IconStyle><scale>1.1</scale></IconStyle></Style>'
-    )
+    pin_style = '<Style id="pinStyle"><IconStyle><scale>1.1</scale></IconStyle></Style>'
     legend = "Waypoint type colors:\n" + "\n".join(
         f"{waypoint_type or '(untyped)'}: #{rgb}"
         for waypoint_type, rgb in colors.items()
@@ -214,8 +214,11 @@ def write_kml(
             name,
             feature["geometry"],
             style_id,
-            properties.get("waypoint_type", "")
-            if properties.get("kind") != "union" else None,
+            (
+                properties.get("waypoint_type", "")
+                if properties.get("kind") != "union"
+                else None
+            ),
         )
         if placemark:
             placemarks.append(placemark)

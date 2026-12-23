@@ -1,0 +1,33 @@
+---
+name: Black formatter
+on:
+  push:
+    branches: [develop, feature/**, bugfix/**, hotfix/**]
+  pull_request:
+    branches: [develop]
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: black-formatter-${{ github.head_ref || github.ref_name }}
+      cancel-in-progress: false
+    steps:
+      - name: Validate shared action branch
+        env:
+          SHARED_ACTION_BRANCH: ${{ vars.SHARED_ACTION_BRANCH }}
+        run: |
+          if [ -z "$SHARED_ACTION_BRANCH" ]; then
+            echo "::error::Set the SHARED_ACTION_BRANCH repository variable"
+            exit 1
+          fi
+      - uses: actions/checkout@v6
+        with:
+          repository: cjkrolak/shared_workflows
+          ref: ${{ vars.SHARED_ACTION_BRANCH }}
+          path: shared-workflows
+          persist-credentials: false
+      - uses: ./shared-workflows/actions/black-formatter
+        with:
+          black_formatter_token: ${{ secrets.BLACK_FORMATTER_TOKEN }}

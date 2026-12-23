@@ -90,9 +90,7 @@ class IsochroneTests(unittest.TestCase):
     def test_example_csv_is_valid(self) -> None:
         """The checked-in example input follows the documented CSV schema."""
         example_path = (
-            Path(__file__).resolve().parents[1]
-            / "data"
-            / "waypoints.example.csv"
+            Path(__file__).resolve().parents[1] / "data" / "waypoints.example.csv"
         )
 
         waypoints = main.load_waypoints(example_path)
@@ -175,9 +173,7 @@ class IsochroneTests(unittest.TestCase):
         response = Mock()
         response.json.return_value = {
             "status": "OK",
-            "results": [
-                {"geometry": {"location": {"lat": 37.4, "lng": -122.1}}}
-            ],
+            "results": [{"geometry": {"location": {"lat": 37.4, "lng": -122.1}}}],
         }
         with patch("src.main.requests.get", return_value=response) as get:
             coordinates = main.fetch_google_geocode(
@@ -402,9 +398,7 @@ class IsochroneTests(unittest.TestCase):
                     patch("src.main.random.uniform", return_value=0.25),
                     patch("src.main.time.sleep") as sleep,
                 ):
-                    geometry = main.fetch_google_isochrone(
-                        make_waypoint(), "key"
-                    )
+                    geometry = main.fetch_google_isochrone(make_waypoint(), "key")
 
                 self.assertEqual(geometry, square_geometry())
                 self.assertEqual(post.call_count, 2)
@@ -458,9 +452,7 @@ class IsochroneTests(unittest.TestCase):
                     patch("src.main.time.sleep") as sleep,
                 ):
                     with self.assertRaises(requests.HTTPError):
-                        main.fetch_isochrone(
-                            make_waypoint(provider=provider), "key"
-                        )
+                        main.fetch_isochrone(make_waypoint(provider=provider), "key")
                 post.assert_called_once()
                 sleep.assert_not_called()
 

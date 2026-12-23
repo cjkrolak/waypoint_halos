@@ -60,11 +60,13 @@ class ExportTests(unittest.TestCase):
             }
             for index, waypoint_type in enumerate(types)
         ]
-        features.append({
-            "type": "Feature",
-            "properties": {"name": "Combined", "kind": "union"},
-            "geometry": square_geometry(),
-        })
+        features.append(
+            {
+                "type": "Feature",
+                "properties": {"name": "Combined", "kind": "union"},
+                "geometry": square_geometry(),
+            }
+        )
         with tempfile.TemporaryDirectory() as directory:
             geojson_path = Path(directory) / "output.geojson"
             kml_path = Path(directory) / "output.kml"
@@ -77,9 +79,7 @@ class ExportTests(unittest.TestCase):
         colors = [halo["properties"]["fill"] for halo in halos]
         self.assertEqual(colors[0], colors[2])
         self.assertEqual(len(set(colors)), len(set(types)))
-        self.assertEqual(
-            [halo["properties"]["waypoint_type"] for halo in halos], types
-        )
+        self.assertEqual([halo["properties"]["waypoint_type"] for halo in halos], types)
         self.assertNotIn("fill", collection["features"][-1]["properties"])
         self.assertNotIn("fill", features[0]["properties"])
         self.assertEqual(_halo_colors(features), _halo_colors(list(reversed(features))))
@@ -130,10 +130,10 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(colors, _halo_colors(list(reversed(features)), configured))
         for waypoint_type in ("office", "third"):
             rgb = colors[waypoint_type]
-            red, green, blue = (int(rgb[i:i + 2], 16) for i in (0, 2, 4))
+            red, green, blue = (int(rgb[i : i + 2], 16) for i in (0, 2, 4))
             self.assertGreater(
                 (red - 230) ** 2 + (green - 46) ** 2 + (blue - 46) ** 2,
-                40 ** 2,
+                40**2,
             )
         with tempfile.TemporaryDirectory() as directory:
             geojson = Path(directory) / "output.geojson"
@@ -161,7 +161,8 @@ class ExportTests(unittest.TestCase):
                 placemark.find(
                     "kml:ExtendedData/kml:Data[@name='waypoint_type']/kml:value",
                     ns,
-                ).text or "",
+                ).text
+                or "",
                 waypoint_type,
             )
             style_id = placemark.find("kml:styleUrl", ns).text[1:]

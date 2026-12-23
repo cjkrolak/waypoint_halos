@@ -1,0 +1,12 @@
+---
+name: YAML quality
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  lint:
+    uses: cjkrolak/shared_workflows/.github/workflows/yamllint.yml@develop
+  format:
+    uses: cjkrolak/shared_workflows/.github/workflows/yaml-formatter.yml@develop
+    secrets:
+      yaml_formatter_token: ${{ secrets.YAML_FORMATTER_TOKEN }}

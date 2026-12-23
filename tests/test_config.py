@@ -142,10 +142,14 @@ class ConfigurationTests(unittest.TestCase):
                     encoding="utf-8",
                 )
                 with (
-                    patch.dict(os.environ, {
-                        "GOOGLE_MAPS_API_KEY": "env-google",
-                        "ORS_API_KEY": "env-ors",
-                    }, clear=True),
+                    patch.dict(
+                        os.environ,
+                        {
+                            "GOOGLE_MAPS_API_KEY": "env-google",
+                            "ORS_API_KEY": "env-ors",
+                        },
+                        clear=True,
+                    ),
                     patch("src.main.load_waypoints", return_value=inputs) as load,
                     patch("src.main.resolve_waypoint") as resolve,
                     patch("src.main.build_features", return_value=[]) as build,
@@ -157,15 +161,15 @@ class ConfigurationTests(unittest.TestCase):
                 os.chdir(original_directory)
 
         load.assert_called_once_with(
-            Path("local.csv"), debug=False,
-            include_types=frozenset(), exclude_types=frozenset(),
+            Path("local.csv"),
+            debug=False,
+            include_types=frozenset(),
+            exclude_types=frozenset(),
         )
         self.assertEqual(
             resolve.call_args_list[0].args, (inputs[0], "google", "file-google")
         )
-        self.assertEqual(
-            resolve.call_args_list[1].args, (inputs[1], "ors", "env-ors")
-        )
+        self.assertEqual(resolve.call_args_list[1].args, (inputs[1], "ors", "env-ors"))
         self.assertEqual(
             build.call_args.args[1],
             {"google": "file-google", "ors": "env-ors"},
@@ -173,9 +177,7 @@ class ConfigurationTests(unittest.TestCase):
         self.assertEqual(
             geojson.call_args.args[1], Path("nested/results/isochrones.geojson")
         )
-        self.assertEqual(
-            kml.call_args.args[2], Path("nested/results/isochrones.kml")
-        )
+        self.assertEqual(kml.call_args.args[2], Path("nested/results/isochrones.kml"))
 
     def test_debug_setting_is_validated(self) -> None:
         """The debug flag defaults off and rejects malformed settings."""
@@ -199,8 +201,9 @@ class ConfigurationTests(unittest.TestCase):
             {"park", "School"},
         )
         for value in ("", " ", "park,", ",park", "park, ,school"):
-            with self.subTest(value=value), self.assertRaisesRegex(
-                ValueError, "WAYPOINT_TYPES_INCLUDE"
+            with (
+                self.subTest(value=value),
+                self.assertRaisesRegex(ValueError, "WAYPOINT_TYPES_INCLUDE"),
             ):
                 main._get_type_filter(
                     {"WAYPOINT_TYPES_INCLUDE": value}, "WAYPOINT_TYPES_INCLUDE"
@@ -210,19 +213,26 @@ class ConfigurationTests(unittest.TestCase):
         """Color mappings preserve type case and require hexadecimal RGB."""
         self.assertEqual(main._get_type_colors({}), {})
         self.assertEqual(
-            main._get_type_colors({
-                "WAYPOINT_TYPE_COLORS": '{"Park & school": "#12aBcD", "": "#000000"}'
-            }),
+            main._get_type_colors(
+                {"WAYPOINT_TYPE_COLORS": '{"Park & school": "#12aBcD", "": "#000000"}'}
+            ),
             {"Park & school": "12abcd", "": "000000"},
         )
         for value in (
-            "", "{}", "[]", '["park", "#123456"]',
-            '{"park": "red"}', '{"park": "#123"}', '{"park": "#12345g"}',
-            '{" park": "#123456"}', '{"park": 123}',
+            "",
+            "{}",
+            "[]",
+            '["park", "#123456"]',
+            '{"park": "red"}',
+            '{"park": "#123"}',
+            '{"park": "#12345g"}',
+            '{" park": "#123456"}',
+            '{"park": 123}',
             '{"park": "#123456", "park": "#654321"}',
         ):
-            with self.subTest(value=value), self.assertRaisesRegex(
-                ValueError, "WAYPOINT_TYPE_COLORS"
+            with (
+                self.subTest(value=value),
+                self.assertRaisesRegex(ValueError, "WAYPOINT_TYPE_COLORS"),
             ):
                 main._get_type_colors({"WAYPOINT_TYPE_COLORS": value})
 
@@ -251,7 +261,7 @@ class ConfigurationTests(unittest.TestCase):
                     redirect_stdout(io.StringIO()),
                 ):
                     main.main()
-                self.assertIn('#123456', Path("output/isochrones.geojson").read_text())
+                self.assertIn("#123456", Path("output/isochrones.geojson").read_text())
                 self.assertIn("a6563412", Path("output/isochrones.kml").read_text())
             finally:
                 os.chdir(original_directory)
@@ -278,10 +288,12 @@ class ConfigurationTests(unittest.TestCase):
                     encoding="utf-8",
                 )
                 with (
-                    patch.dict(os.environ, {"WAYPOINT_TYPES_INCLUDE": "school"},
-                               clear=True),
-                    patch("src.main.fetch_isochrone",
-                          return_value=square_geometry()) as fetch,
+                    patch.dict(
+                        os.environ, {"WAYPOINT_TYPES_INCLUDE": "school"}, clear=True
+                    ),
+                    patch(
+                        "src.main.fetch_isochrone", return_value=square_geometry()
+                    ) as fetch,
                     redirect_stdout(io.StringIO()),
                 ):
                     main.main()
@@ -322,9 +334,14 @@ class ConfigurationTests(unittest.TestCase):
                 os.chdir(original_directory)
         text = output.getvalue()
         for expected in (
-            "Input row 2:", "Input row 3:", "Parsed row 2:", "Parsed row 3:",
-            "Resolving waypoint First", "Resolved waypoint:",
-            "Requesting isochrone for First", "Requesting isochrone for Second",
+            "Input row 2:",
+            "Input row 3:",
+            "Parsed row 2:",
+            "Parsed row 3:",
+            "Resolving waypoint First",
+            "Resolved waypoint:",
+            "Requesting isochrone for First",
+            "Requesting isochrone for Second",
         ):
             self.assertIn(expected, text)
         self.assertNotIn("private-key", text)

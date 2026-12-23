@@ -42,13 +42,9 @@ from .input import (
 from .models import Provider, Waypoint, WaypointInput, waypoint_output_label
 
 GOOGLE_GEOCODING_URL = "https://maps.googleapis.com/maps/api/geocode/json"
-GOOGLE_ISOCHRONE_URL = (
-    "https://isochrones.googleapis.com/v1/isochrones:generate"
-)
+GOOGLE_ISOCHRONE_URL = "https://isochrones.googleapis.com/v1/isochrones:generate"
 ORS_GEOCODING_URL = "https://api.openrouteservice.org/geocode/search"
-ORS_ISOCHRONE_URL = (
-    "https://api.openrouteservice.org/v2/isochrones/driving-car"
-)
+ORS_ISOCHRONE_URL = "https://api.openrouteservice.org/v2/isochrones/driving-car"
 DEFAULT_SECONDS = 120
 METERS_PER_MILE = 1609.344
 REQUEST_TIMEOUT_SECONDS = 30
@@ -207,8 +203,7 @@ def fetch_ors_geocode(
     coordinates = geometry.get("coordinates", [])
     if not isinstance(coordinates, list) or len(coordinates) < 2:
         raise ValueError(
-            "ORS geocoding returned invalid coordinates for "
-            f"{waypoint_label}"
+            "ORS geocoding returned invalid coordinates for " f"{waypoint_label}"
         )
     return _validate_coordinates(
         coordinates[1],
@@ -282,14 +277,10 @@ def fetch_google_isochrone(
         "travelMode": "DRIVE",
         "travelDuration": f"{waypoint.distance_seconds}s",
         "travelDirection": "FROM",
-        "routingPreference": (
-            "TRAFFIC_AWARE" if traffic_aware else "TRAFFIC_UNAWARE"
-        ),
+        "routingPreference": ("TRAFFIC_AWARE" if traffic_aware else "TRAFFIC_UNAWARE"),
         "enableSmoothing": smooth,
     }
-    data = _post_json(
-        GOOGLE_ISOCHRONE_URL, headers, payload, retry_transient=True
-    )
+    data = _post_json(GOOGLE_ISOCHRONE_URL, headers, payload, retry_transient=True)
     return _google_geometry_from_response(data, waypoint.label)
 
 
@@ -421,7 +412,9 @@ def main() -> None:
     exclude_types = _get_type_filter(settings, "WAYPOINT_TYPES_EXCLUDE")
     type_colors = _get_type_colors(settings)
     waypoint_inputs = load_waypoints(
-        input_path, debug=debug, include_types=include_types,
+        input_path,
+        debug=debug,
+        include_types=include_types,
         exclude_types=exclude_types,
     )
     default_provider = _get_provider(settings)
@@ -429,10 +422,7 @@ def main() -> None:
         _provider_for_waypoint(waypoint, default_provider)
         for waypoint in waypoint_inputs
     }
-    api_keys = {
-        provider: _get_api_key(provider, settings)
-        for provider in providers
-    }
+    api_keys = {provider: _get_api_key(provider, settings) for provider in providers}
     waypoints = []
     for waypoint in waypoint_inputs:
         provider = _provider_for_waypoint(waypoint, default_provider)

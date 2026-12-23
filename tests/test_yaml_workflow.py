@@ -24,7 +24,7 @@ class YamlWorkflowTests(unittest.TestCase):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn(
             "on:\n  pull_request:\n    branches: [develop]\n"
-            "    paths:\n      - '**/*.yml'\n      - '**/*.yaml'\n",
+            "    paths: ['**/*.yml', '**/*.yaml']\n",
             workflow,
         )
         self.assertEqual(workflow.count("    needs: changes\n"), 2)

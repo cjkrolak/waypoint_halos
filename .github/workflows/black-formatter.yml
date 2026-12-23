@@ -2,7 +2,7 @@
 name: Black formatter
 on:
   push:
-    branches: [develop, 'feature/**', 'bugfix/**', 'hotfix/**']
+    branches: [develop, feature/**, bugfix/**, hotfix/**]
   pull_request:
     branches: [develop]
 permissions:

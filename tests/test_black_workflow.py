@@ -21,11 +21,12 @@ class BlackWorkflowTests(unittest.TestCase):
     def test_triggers_and_shared_action(self) -> None:
         """Run on supported pushes and pull requests using the configured action."""
         workflow = WORKFLOW.read_text(encoding="utf-8")
-        self.assertIn(
-            "on:\n  push:\n"
-            "    branches: [develop, 'feature/**', 'bugfix/**', 'hotfix/**']\n"
-            "  pull_request:\n    branches: [develop]\n",
+        self.assertRegex(
             workflow,
+            r"on:\n  push:\n"
+            r"""    branches: \[develop, (['"]?)feature/\*\*\1, """
+            r"""(['"]?)bugfix/\*\*\2, (['"]?)hotfix/\*\*\3\]\n"""
+            r"  pull_request:\n    branches: \[develop\]\n",
         )
         self.assertIn("  contents: read\n", workflow)
         self.assertIn("repository: cjkrolak/shared_workflows\n", workflow)

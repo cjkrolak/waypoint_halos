@@ -269,6 +269,15 @@ fork pull requests remain check-only. See the
 [shared workflow guide](https://github.com/cjkrolak/shared_workflows/blob/develop/docs/yaml-quality-checks.md)
 for setup details.
 
+The shared Black formatter runs on pushes to `develop`, `feature/**`,
+`bugfix/**`, and `hotfix/**` branches and on pull requests targeting `develop`.
+The configured `SHARED_ACTION_BRANCH` must also contain the Black action.
+Without `BLACK_FORMATTER_TOKEN`, formatting is check-only. To enable automatic
+fixes, configure a repository-scoped token with Contents and Pull requests
+read/write permissions; fork pull requests remain check-only. See the
+[Black formatter guide](https://github.com/cjkrolak/shared_workflows/blob/develop/docs/black-formatter.md)
+for details.
+
 ## Contributing and security
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development and pull request

@@ -165,7 +165,9 @@ class IsochroneTests(unittest.TestCase):
 
     def test_load_waypoints_reports_missing_input_template(self) -> None:
         """A missing ignored input file points the user to the example."""
-        with self.assertRaisesRegex(FileNotFoundError, "waypoints.example.csv"):
+        with self.assertRaisesRegex(
+            FileNotFoundError, r"missing-waypoints\.csv.*waypoints\.example\.csv"
+        ):
             main.load_waypoints(Path("missing-waypoints.csv"))
 
     def test_google_geocoding_returns_latitude_and_longitude(self) -> None:

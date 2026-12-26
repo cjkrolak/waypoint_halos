@@ -14,7 +14,7 @@ from typing import Any
 # local imports
 from .models import WaypointInput
 
-INPUT_FILE = Path("data/waypoints.csv")
+INPUT_FILE = Path("data/waypoint.csv")
 REQUIRED_COLUMNS = {
     "label",
     "physical_address",
@@ -157,7 +157,7 @@ def load_waypoints(
     if not input_path.is_file():
         raise FileNotFoundError(
             f"Input file not found: {input_path}. Copy "
-            "data/waypoints.example.csv to data/waypoints.csv and edit it."
+            "data/waypoints.example.csv to the desired input path and edit it."
         )
 
     data = input_path.read_bytes()

@@ -183,7 +183,10 @@ class ConfigurationTests(unittest.TestCase):
     def test_main_loads_default_or_configured_csv(self) -> None:
         """The INI input path selects the CSV, or defaults to waypoint.csv."""
         for configured in (False, True):
-            with self.subTest(configured=configured), tempfile.TemporaryDirectory() as d:
+            with (
+                self.subTest(configured=configured),
+                tempfile.TemporaryDirectory() as d,
+            ):
                 original_directory = Path.cwd()
                 try:
                     os.chdir(d)

@@ -31,7 +31,8 @@ class ConfigurationTests(unittest.TestCase):
         self.assertEqual(settings, {"ORS_API_KEY": "env-key"})
         self.assertEqual(main._get_provider(settings), "google")
         self.assertEqual(
-            main._get_path(settings, "INPUT_FILE", main.INPUT_FILE), main.INPUT_FILE
+            main._get_path(settings, "INPUT_FILE", main.INPUT_FILE),
+            Path("data/waypoint.csv"),
         )
         self.assertEqual(
             main._get_path(settings, "OUTPUT_DIR", Path("output")), Path("output")
@@ -178,6 +179,49 @@ class ConfigurationTests(unittest.TestCase):
             geojson.call_args.args[1], Path("nested/results/isochrones.geojson")
         )
         self.assertEqual(kml.call_args.args[2], Path("nested/results/isochrones.kml"))
+
+    def test_main_loads_default_or_configured_csv(self) -> None:
+        """The INI input path selects the CSV, or defaults to waypoint.csv."""
+        for configured in (False, True):
+            with (
+                self.subTest(configured=configured),
+                tempfile.TemporaryDirectory() as d,
+            ):
+                original_directory = Path.cwd()
+                try:
+                    os.chdir(d)
+                    Path("data").mkdir()
+                    for path, label in (
+                        (Path("data/waypoint.csv"), "Default"),
+                        (Path("custom.csv"), "Custom"),
+                    ):
+                        path.write_text(
+                            "label,physical_address,latitude,longitude,"
+                            f"distance_seconds,distance_miles\n{label},,45,-93,120,\n",
+                            encoding="utf-8",
+                        )
+                    if configured:
+                        Path("config.ini").write_text(
+                            "[waypoint_isochrones.configuration]\n"
+                            "INPUT_FILE = custom.csv\n",
+                            encoding="utf-8",
+                        )
+                    with (
+                        patch.dict(
+                            os.environ, {"GOOGLE_MAPS_API_KEY": "test-key"}, clear=True
+                        ),
+                        patch(
+                            "src.main.fetch_isochrone", return_value=square_geometry()
+                        ) as fetch,
+                        redirect_stdout(io.StringIO()),
+                    ):
+                        main.main()
+                    self.assertEqual(
+                        fetch.call_args.args[0].label,
+                        "Custom" if configured else "Default",
+                    )
+                finally:
+                    os.chdir(original_directory)
 
     def test_debug_setting_is_validated(self) -> None:
         """The debug flag defaults off and rejects malformed settings."""

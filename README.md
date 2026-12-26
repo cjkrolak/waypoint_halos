@@ -20,9 +20,11 @@ python -m pip install -r requirements.txt
 ## Prepare waypoint input
 
 Copy [`data/waypoints.example.csv`](data/waypoints.example.csv) to
-`data/waypoints.csv`, then edit the copy. The working input file is listed in
+`data/waypoint.csv`, then edit the copy. The default input file is listed in
 [`.gitignore`](.gitignore) because it may contain private addresses. The example
-file is safe to keep under version control.
+file is safe to keep under version control. Custom input files are not
+automatically ignored; keep them out of version control if they contain private
+information.
 
 Save the CSV as UTF-8 (with or without a BOM) or Windows-1252. UTF-8 is
 preferred; files that are not valid UTF-8 are decoded as Windows-1252.
@@ -66,7 +68,7 @@ root. Uncomment and edit the settings you want to use, for example:
 [waypoint_isochrones.configuration]
 ISOCHRONE_PROVIDER = ors
 ORS_API_KEY = your-ors-api-key
-INPUT_FILE = data/waypoints.csv
+INPUT_FILE = data/my-waypoints.csv
 OUTPUT_DIR = output
 ```
 
@@ -78,8 +80,11 @@ ISOCHRONE_PROVIDER = google
 GOOGLE_MAPS_API_KEY = your-google-api-key
 ```
 
+Set `INPUT_FILE` to use a different CSV path, including the previous default
+`data/waypoints.csv` if you already have one.
+
 `config.ini` is optional and ignored by Git because it can contain API keys.
-Never commit API keys or `data/waypoints.csv`. Each uncommented INI setting
+Never commit API keys or private waypoint files. Each uncommented INI setting
 takes precedence over the environment variable of the same name; omitted
 settings fall back to the environment, then to the defaults below. Empty INI
 values do not fall back and are invalid. Paths are relative to the current
@@ -90,7 +95,7 @@ working directory unless absolute.
 | `ISOCHRONE_PROVIDER` | `google` | Provider for time-based rows. |
 | `GOOGLE_MAPS_API_KEY` | None | Google API key, when needed. |
 | `ORS_API_KEY` | None | ORS API key, when needed. |
-| `INPUT_FILE` | `data/waypoints.csv` | Waypoint CSV path. |
+| `INPUT_FILE` | `data/waypoint.csv` | Waypoint CSV path. |
 | `OUTPUT_DIR` | `output` | Directory for generated files. |
 | `DEBUG` | `false` | Print input rows and waypoint processing details. |
 | `WAYPOINT_TYPES_INCLUDE` | None | Comma-separated types to include. |

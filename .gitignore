@@ -1,5 +1,6 @@
 # Waypoint input can contain private addresses and is user-specific.
 /data/waypoints.csv
+/data/waypoint.csv
 
 # Local configuration can contain API keys.
 /config.ini
